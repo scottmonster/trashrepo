@@ -1,0 +1,83 @@
+- name: Install brave
+  when: packages.brave is defined
+  block:
+  - name: Check if Brave is already installed
+    ansible.builtin.command: which brave-browser
+    register: brave_check
+    changed_when: false
+    failed_when: false
+
+  - name: Install Brave on Debian/Ubuntu
+    when:
+      - ansible_os_family == 'Debian'
+      - brave_check.rc != 0
+    block:
+      - name: Install curl
+        ansible.builtin.apt:
+          name: curl
+          state: present
+          update_cache: true
+        become: true
+
+      - name: Download Brave GPG key
+        ansible.builtin.get_url:
+          url: https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
+          dest: /usr/share/keyrings/brave-browser-archive-keyring.gpg
+          mode: '0644'
+        become: true
+
+      - name: Add Brave repository
+        ansible.builtin.apt_repository:
+          repo: "deb [signed-by=/usr/share/keyrings/brave-browser-archive-keyring.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main"
+          filename: brave-browser-release
+          state: present
+        become: true
+
+      - name: Install Brave browser
+        ansible.builtin.apt:
+          name: brave-browser
+          state: present
+          update_cache: true
+        become: true
+
+  - name: Install Brave on Fedora/RHEL
+    when:
+      - ansible_os_family == 'RedHat'
+      - brave_check.rc != 0
+    block:
+      - name: Add Brave repository
+        ansible.builtin.yum_repository:
+          name: brave-browser
+          description: Brave Browser
+          baseurl: https://brave-browser-rpm-release.s3.brave.com/x86_64/
+          enabled: true
+          gpgcheck: true
+          gpgkey: https://brave-browser-rpm-release.s3.brave.com/brave-core.asc
+        become: true
+
+      - name: Install Brave browser
+        ansible.builtin.dnf:
+          name: brave-browser
+          state: present
+        become: true
+
+  - name: Install Brave on Arch
+    when:
+      - ansible_os_family == 'Archlinux'
+      - brave_check.rc != 0
+    block:
+      - name: Install Brave browser from AUR
+        ansible.builtin.command: yay -S --noconfirm brave-bin
+        become: false
+        changed_when: true
+
+  - name: Verify Brave installation
+    ansible.builtin.command: brave-browser --version
+    register: brave_version
+    changed_when: false
+    failed_when: false
+
+  - name: Display Brave version
+    ansible.builtin.debug:
+      msg: "Brave installed: {{ brave_version.stdout }}"
+    when: brave_version.rc == 0

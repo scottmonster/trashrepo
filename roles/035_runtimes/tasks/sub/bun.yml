@@ -1,0 +1,14 @@
+---
+# Install Bun runtime
+- name: runtimes | bun | skip when not requested
+  ansible.builtin.debug:
+    msg: 'runtimes.bun not defined, skipping bun tasks'
+  changed_when: false
+  failed_when: false
+  when: runtimes is not defined or runtimes.bun is not defined
+
+- name: runtimes | bun | TODO install bun runtime
+  todo:
+    msg: "Install Bun. If runtimes.bun is true, install latest from https://bun.sh. If a version is provided, use bun's versioned installer."
+  when: runtimes is defined and runtimes.bun is defined
+  tags: runtimes,bun

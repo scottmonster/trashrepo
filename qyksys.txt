@@ -1,0 +1,71 @@
+
+
+├─ playbooks/
+│  ├─ site.yml
+│  ├─ profile-bare-metal.yml
+│  ├─ profile-vm.yml
+│  ├─ profile-container.yml
+│  ├─ profile-workstation.yml
+│  └─ adhoc-*.yml
+├─ roles/
+│  ├─ base/                 # tiny core: facts, repo refresh, pkg cache, reboot helper
+│  ├─ access/               # users, groups, sudo, sshd (hardened) this would be skipped or atleast different for containers
+│  ├─ time_dns_identity/    # timezone, NTP, hostname, hosts, resolv
+│  ├─ updates/              # kernel/firmware/os updates, auto-security updates
+│  ├─ storage/              # fstab, swap, mount opts, LVM/ZFS (gates off for containers)
+│  ├─ networking/           # NICs, firewall, fail2ban (skip or limit in containers)
+│  ├─ security_baseline/    # selinux/apparmor, sysctl, auditd, banners
+│  ├─ user_env/             # shells, dotfiles, editor, fonts, XDG
+│  ├─ runtimes/             # python/node/go/rust/java toolchains (feature-flags)
+│  ├─ containers_stack/     # docker/podman, registries, groups
+│  ├─ virtualization_stack/ # libvirt/qemu/kvm, bridges, pools (skip in VMs/containers)
+│  ├─ services/             # nginx,caddy,db,redis templates (composable)
+│  ├─ observability/        # journald/logrotate, exporters, log shipper, alerts
+│  ├─ backups/              # restic/borg + test restore
+│  └─ hardening_final/      # close temp access, ports, rotate one-time creds, MOTD
+├─ roles_profile/           # "use-roles" (meta/composition)
+│  ├─ target_bare_metal/
+│  │  └─ tasks/main.yml     # include_role: base, access, … storage, virt_stack, …
+│  ├─ target_vm/
+│  ├─ target_container/
+│  ├─ use_devbox/           # dev tools + user_env + runtimes + containers_stack
+│  ├─ use_server_min/       # headless minimal server
+│  └─ use_workstation/      # desktop session, media/peripherals (optional role)
+
+
+
+ANSIBLE-PULL:
+- Updates would be automatic because we could start them via system timer
+- There would be now way of rebooting
+
+ANSIBLE-PLAYBOOK:
+- We would be able to reboot machines
+- We could still have an local ansible pull on dev station
+- Create an "ansible manager" role and if ansible manager clone the repo
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

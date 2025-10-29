@@ -1,0 +1,7 @@
+- name: Install tree
+  when: packages.tree is defined
+  ansible.builtin.package:
+    name: tree
+    state: present
+  become: true
+

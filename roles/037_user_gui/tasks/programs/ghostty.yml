@@ -1,0 +1,97 @@
+- name: Install ghostty
+  when: packages.ghostty is defined
+  block:
+  - name: Check if Ghostty is already installed
+    ansible.builtin.command: which ghostty
+    register: ghostty_check
+    changed_when: false
+    failed_when: false
+
+  - name: Install Ghostty on Debian/Ubuntu
+    when:
+      - ansible_os_family == 'Debian'
+      - ghostty_check.rc != 0
+    block:
+      - name: Create keyrings directory
+        ansible.builtin.file:
+          path: /etc/apt/keyrings
+          state: directory
+          mode: '0755'
+        become: true
+
+      - name: Download Ghostty GPG key
+        ansible.builtin.shell: |
+          curl -fsSL https://download.opensuse.org/repositories/home:clayrisser:sid/Debian_Unstable/Release.key | gpg --dearmor | tee /etc/apt/keyrings/home_clayrisser_sid.gpg > /dev/null
+        become: true
+        args:
+          creates: /etc/apt/keyrings/home_clayrisser_sid.gpg
+
+      - name: Get system architecture
+        ansible.builtin.command: dpkg --print-architecture
+        register: system_arch
+        changed_when: false
+
+      - name: Add Ghostty repository
+        ansible.builtin.copy:
+          dest: /etc/apt/sources.list.d/home:clayrisser:sid.sources
+          mode: '0644'
+          content: |
+            Types: deb
+            URIs: http://download.opensuse.org/repositories/home:/clayrisser:/sid/Debian_Unstable/
+            Suites: /
+            Architectures: {{ system_arch.stdout }}
+            Signed-By: /etc/apt/keyrings/home_clayrisser_sid.gpg
+        become: true
+
+      - name: Update apt cache
+        ansible.builtin.apt:
+          update_cache: true
+        become: true
+
+      - name: Install Ghostty
+        ansible.builtin.apt:
+          name: ghostty
+          state: present
+        become: true
+
+  - name: Install Ghostty on Arch Linux
+    when:
+      - ansible_os_family == 'Archlinux'
+      - ghostty_check.rc != 0
+    block:
+      - name: Install Ghostty from AUR
+        ansible.builtin.command: yay -S --noconfirm ghostty
+        become: false
+        changed_when: true
+
+  - name: Verify Ghostty installation
+    ansible.builtin.command: ghostty --version
+    register: ghostty_version
+    changed_when: false
+    failed_when: false
+
+  - name: Display Ghostty version
+    ansible.builtin.debug:
+      msg: "Ghostty installed: {{ ghostty_version.stdout }}"
+    when: ghostty_version.rc == 0
+
+  - name: Create Ghostty config directory
+    ansible.builtin.file:
+      path: "{{ ansible_env.HOME }}/.config/ghostty"
+      state: directory
+      mode: '0755'
+    when: ghostty_create_config | bool
+
+  - name: Create default Ghostty config
+    ansible.builtin.copy:
+      dest: "{{ ansible_env.HOME }}/.config/ghostty/config"
+      mode: '0644'
+      content: |
+        # Ghostty Configuration
+        # Uncomment and modify as needed
+        
+        # theme = "{{ ghostty_theme }}"
+        # font-family = "{{ ghostty_font_family }}"
+        # font-size = {{ ghostty_font_size }}
+      force: false
+    when: ghostty_create_config | bool

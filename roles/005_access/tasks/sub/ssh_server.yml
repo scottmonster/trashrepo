@@ -1,0 +1,46 @@
+
+
+# check /etc/ssh/sshd_config for a line containing 'qyksys sshd'
+- name: Check sshd_config for qyksys sshd marker
+  ansible.builtin.command: grep -Fq 'qyksys sshd' /etc/ssh/sshd_config
+  register: sshd_config_check
+  changed_when: false
+  failed_when: false
+  check_mode: no
+  become: true
+
+- name: setup ssh server
+  when: sshd_config_check.rc != 0
+  block:
+  - name: install or update openssh server
+    tags: openssh,ssh,system,settings
+    package:
+      name: "{{ openssh_package }}"
+      state: latest
+    # notify: Restart SSH service
+    become: true
+
+
+  # - name: system setup | openssh | enable daemon
+  #   tags: openssh,ssh,system,settings
+  #   service:
+  #     name: "{{ ssh_service }}"
+  #     enabled: yes
+  #     state: started
+
+
+  - name: generate sshd_config file from template
+    tags: openssh,ssh,system,settings
+    template:
+      src: sshd_config.j2
+      dest: /etc/ssh/sshd_config
+      owner: root
+      group: root
+      mode: 0644
+    notify: restart sshd
+    become: true
+
+
+- name: ssh todo
+  todo:
+    msg: we still need to harden sshd_config

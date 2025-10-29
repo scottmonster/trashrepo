@@ -1,0 +1,120 @@
+- name: Install signal
+  when: packages.signal is defined
+  block:
+  - name: Check if Signal is already installed
+    ansible.builtin.command: which signal-desktop
+    register: signal_check
+    changed_when: false
+    failed_when: false
+
+  - name: Install Signal on Debian/Ubuntu
+    when:
+      - ansible_os_family == 'Debian'
+      - signal_check.rc != 0
+    block:
+      - name: Install required dependencies
+        ansible.builtin.apt:
+          name:
+            - wget
+            - gpg
+          state: present
+          update_cache: true
+        become: true
+
+      - name: Download and convert Signal GPG key
+        ansible.builtin.shell: |
+          wget -O- https://updates.signal.org/desktop/apt/keys.asc | gpg --dearmor > /tmp/signal-desktop-keyring.gpg
+        args:
+          creates: /tmp/signal-desktop-keyring.gpg
+        changed_when: true
+
+      - name: Install Signal GPG key
+        ansible.builtin.copy:
+          src: /tmp/signal-desktop-keyring.gpg
+          dest: /usr/share/keyrings/signal-desktop-keyring.gpg
+          remote_src: true
+          mode: '0644'
+          owner: root
+          group: root
+        become: true
+
+      - name: Download Signal repository sources file
+        ansible.builtin.get_url:
+          url: https://updates.signal.org/static/desktop/apt/signal-desktop.sources
+          dest: /tmp/signal-desktop.sources
+          mode: '0644'
+        changed_when: true
+
+      - name: Install Signal repository sources file
+        ansible.builtin.copy:
+          src: /tmp/signal-desktop.sources
+          dest: /etc/apt/sources.list.d/signal-desktop.sources
+          remote_src: true
+          mode: '0644'
+          owner: root
+          group: root
+        become: true
+
+      - name: Update apt cache
+        ansible.builtin.apt:
+          update_cache: true
+        become: true
+        changed_when: false
+
+      - name: Install Signal Desktop
+        ansible.builtin.apt:
+          name: signal-desktop
+          state: present
+        become: true
+
+  - name: Install Signal on Fedora/RHEL
+    when:
+      - ansible_os_family == 'RedHat'
+      - signal_check.rc != 0
+    block:
+      - name: Import Signal GPG key
+        ansible.builtin.rpm_key:
+          key: https://updates.signal.org/desktop/apt/keys.asc
+          state: present
+        become: true
+
+      - name: Add Signal repository
+        ansible.builtin.yum_repository:
+          name: signal-desktop
+          description: Signal Desktop
+          baseurl: https://updates.signal.org/desktop/yum/el/$releasever/$basearch
+          enabled: true
+          gpgcheck: true
+          gpgkey: https://updates.signal.org/desktop/apt/keys.asc
+        become: true
+
+      - name: Install Signal Desktop
+        ansible.builtin.dnf:
+          name: signal-desktop
+          state: present
+        become: true
+
+  - name: Install Signal on Arch
+    when:
+      - ansible_os_family == 'Archlinux'
+      - signal_check.rc != 0
+    block:
+      - name: Install Signal Desktop from AUR
+        ansible.builtin.command: yay -S --noconfirm signal-desktop
+        become: false
+        changed_when: true
+
+  # - name: Verify Signal installation
+  #   ansible.builtin.command: signal-desktop --version
+  #   register: signal_version
+  #   changed_when: false
+  #   failed_when: false
+
+  # - name: Display Signal version
+  #   ansible.builtin.debug:
+  #     msg: "Signal Desktop {{ signal_version.stdout }} installed successfully"
+  #   when: signal_version.rc == 0
+
+  - name: Signal todo
+    todo:
+      msg: fix signal starting and verification

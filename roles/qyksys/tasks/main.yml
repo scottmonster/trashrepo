@@ -1,0 +1,33 @@
+---
+- import_tasks: sub/env.yml
+
+
+
+- name: Looping seeds 
+  include_tasks: sub/run.yml
+  vars:
+    file: "{{ item.file }}"
+    seed_name: "{{ item.name }}"
+  when: item.when_res if true
+  loop: "{{ qyksys.seeds }}"
+  # loop_control:
+  #   label: "{{ item.name }} [when_res: {{ item.when_res }}]"
+
+
+
+
+
+# - name: simulate run
+
+
+#   debug:
+#     msg: "run: {{item.file}}"
+#   when: item.when_res is true
+
+#   loop: "{{ qyksys.seeds }}"
+
+
+# - name: debug qyksys
+#   debug:
+#     var: qyksys
+

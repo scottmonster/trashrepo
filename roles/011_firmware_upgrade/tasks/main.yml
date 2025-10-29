@@ -1,0 +1,55 @@
+---
+# Upgrade firmware using fwupd
+
+- name: Check if fwupdmgr is available
+  ansible.builtin.command: which fwupdmgr
+  register: fwupd_check
+  changed_when: false
+  failed_when: false
+
+- name: Install fwupd if not present
+  ansible.builtin.package:
+    name: fwupd
+    state: present
+  become: true
+  when: 
+    - fwupd_check.rc != 0
+    - ansible_os_family != 'Alpine'
+
+- name: Refresh firmware metadata
+  ansible.builtin.command: fwupdmgr refresh --force
+  register: fwupd_refresh
+  changed_when: "'Successfully' in fwupd_refresh.stdout"
+  failed_when: false
+  become: true
+  when: fwupd_check.rc == 0 or (ansible_os_family != 'Alpine' and fwupd_check.rc != 0)
+
+- name: Get available firmware updates
+  ansible.builtin.command: fwupdmgr get-updates
+  register: fwupd_updates
+  changed_when: false
+  failed_when: false
+  become: true
+  when: fwupd_check.rc == 0 or (ansible_os_family != 'Alpine' and fwupd_check.rc != 0)
+
+- name: Apply firmware updates if available
+  ansible.builtin.command: fwupdmgr update --assume-yes
+  register: fwupd_update
+  changed_when: "'Successfully' in fwupd_update.stdout"
+  failed_when: false
+  become: true
+  when: 
+    - fwupd_check.rc == 0 or (ansible_os_family != 'Alpine' and fwupd_check.rc != 0)
+    - fwupd_updates.rc == 0
+    - "'No updates available' not in fwupd_updates.stdout"
+
+- name: Display firmware update results
+  ansible.builtin.debug:
+    msg: "{{ fwupd_update.stdout_lines }}"
+  when:
+    - fwupd_update is defined
+    - fwupd_update.changed
+
+- name: Todo for firmware update policy
+  todo:
+    msg: Review firmware update policy and consider manual approval for critical systems

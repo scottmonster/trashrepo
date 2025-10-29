@@ -1,0 +1,22 @@
+---
+# Install Python runtime
+- name: runtimes | python | skip when not requested
+  ansible.builtin.debug:
+    msg: 'runtimes.python not defined, skipping python tasks'
+  changed_when: false
+  failed_when: false
+  when: runtimes is not defined or runtimes.python is not defined
+
+- name: runtimes | python | install system python (latest)
+  ansible.builtin.package:
+    name: '{{ "python3" }}'
+    state: present
+  become: true
+  when: runtimes is defined and runtimes.python is defined and (runtimes.python is sameas true)
+  tags: runtimes,python
+
+- name: runtimes | python | TODO install specific python version via pyenv or distro packages
+  todo:
+    msg: "Install Python {{ runtimes.python }}. Use pyenv or distro packages depending on OS."
+  when: runtimes is defined and runtimes.python is defined and not (runtimes.python is sameas true)
+  tags: runtimes,python

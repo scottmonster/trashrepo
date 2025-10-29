@@ -1,0 +1,7 @@
+- name: Install fzf
+  when: packages.fzf is defined
+  ansible.builtin.package:
+    name: fzf
+    state: present
+  become: true
+

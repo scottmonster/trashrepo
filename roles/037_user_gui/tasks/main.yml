@@ -1,0 +1,24 @@
+
+
+
+
+# - import_tasks: programs/flatpak.yml
+# - import_tasks: programs/appimage_tools.yml
+# included in appimage_tools.yml
+# - import_tasks: programs/appimage_lancher.yml
+# - import_tasks: programs/gearlever.yml
+# - import_tasks: programs/libfuse2.yml
+
+# - import_tasks: programs/ghostty.yml
+# - import_tasks: programs/obsidian.yml
+# - import_tasks: programs/bitwarden.yml
+- import_tasks: programs/brave.yml
+- import_tasks: programs/signal.yml
+- import_tasks: programs/vscode.yml
+- import_tasks: programs/vscodium.yml
+
+
+
+- name: gui todo
+  todo:
+    msg: refactor guis

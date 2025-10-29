@@ -1,0 +1,79 @@
+---
+# Perform full system upgrade including dist-upgrade
+
+- name: Full upgrade with apt (dist-upgrade)
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: dist
+    autoclean: true
+    autoremove: true
+  register: apt_full_upgrade
+  changed_when: apt_full_upgrade.changed
+  become: true
+  when: ansible_pkg_mgr == 'apt'
+
+- name: Full upgrade with dnf
+  ansible.builtin.dnf:
+    name: '*'
+    state: latest
+    update_cache: true
+  register: dnf_full_upgrade
+  changed_when: dnf_full_upgrade.changed
+  become: true
+  when: ansible_pkg_mgr == 'dnf'
+
+- name: Full upgrade with pacman
+  community.general.pacman:
+    update_cache: true
+    upgrade: true
+  register: pacman_full_upgrade
+  changed_when: pacman_full_upgrade.changed
+  become: true
+  when: ansible_pkg_mgr == 'pacman'
+
+- name: Full upgrade with apk
+  community.general.apk:
+    update_cache: true
+    upgrade: true
+  register: apk_full_upgrade
+  changed_when: apk_full_upgrade.changed
+  become: true
+  when: ansible_pkg_mgr == 'apk'
+
+- name: Check if reboot is required (Debian-based)
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: reboot_required_file
+  when: ansible_os_family == 'Debian'
+
+- name: Check if reboot is required (kernel update)
+  ansible.builtin.shell: |
+    if [ -f /var/run/reboot-required ]; then
+      exit 0
+    fi
+    # Check if running kernel version differs from installed
+    CURRENT=$(uname -r)
+    if [ -d "/lib/modules" ]; then
+      LATEST=$(ls -t /lib/modules | head -n1)
+      if [ "$CURRENT" != "$LATEST" ]; then
+        exit 0
+      fi
+    fi
+    exit 1
+  register: kernel_check
+  changed_when: false
+  failed_when: false
+  when: ansible_os_family != 'Debian'
+
+- name: Set reboot required fact
+  ansible.builtin.set_fact:
+    system_reboot_required: true
+  when: >
+    (ansible_os_family == 'Debian' and reboot_required_file.stat.exists) or
+    (ansible_os_family != 'Debian' and kernel_check.rc == 0)
+
+- name: Notify about required reboot
+  ansible.builtin.debug:
+    msg: 'NOTICE: System upgrade completed. A reboot is required to apply kernel updates.'
+  when: system_reboot_required | default(false)

@@ -1,0 +1,109 @@
+---
+# Create and manage system users and groups
+
+- name: Normalize users
+  ansible.builtin.set_fact:
+    users_normalized: >-
+      {{
+        (users_normalized | default([]))
+        + [
+            user_item
+            | combine({
+                'authorized_keys_resolved':
+                  ([ user_item.authorized_keys | default([]) ] | flatten)
+              })
+          ]
+      }}
+  loop: "{{ users }}"
+  loop_control:
+    loop_var: user_item
+
+- name: Ensure user list is defined
+  ansible.builtin.assert:
+    that:
+      - users is defined
+      - users is iterable
+    fail_msg: "The 'users' variable must be defined and be a list"
+    quiet: true
+  when: users | length > 0
+
+- name: Create primary groups for users
+  ansible.builtin.group:
+    name: "{{ item.group | default(item.name) }}"
+    gid: "{{ item.gid | default(omit) }}"
+    state: "{{ item.state | default(default_state) }}"
+  become: true
+  loop: "{{ users }}"
+  when: 
+    - users | length > 0
+    - item.name is defined
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Create additional groups
+  ansible.builtin.group:
+    name: "{{ group_item }}"
+    state: present
+  become: true
+  loop: "{{ users | selectattr('groups', 'defined') | map(attribute='groups') | flatten | unique | list }}"
+  loop_control:
+    loop_var: group_item
+  when: users | length > 0
+
+- name: Create or update users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    state: "{{ item.state | default(present) }}"
+    comment: "{{ item.comment | default(omit) }}"
+    uid: "{{ item.uid | default(omit) }}"
+    group: "{{ item.group | default(item.name) }}"
+    groups: "{{ item.groups | default([]) }}"
+    append: "{{ item.append | default(true) }}"
+    shell: "{{ item.shell | default(omit) }}"
+    create_home: "{{ item.create_home | default(true) }}"
+    home: "{{ item.home | default(omit) }}"
+    password: >-
+      {%- set user_data = lookup('vars', item.name, default={}) -%}
+      {%- if user_data is mapping and inventory_hostname in user_data and 'password' in user_data[inventory_hostname] -%}
+        {{ user_data[inventory_hostname].password }}
+      {%- elif user_data is mapping and 'default' in user_data and 'password' in user_data.default and user_data.get('include_default_password', false) -%}
+        {{ user_data.default.password }}
+      {%- else -%}
+        {{ omit }}
+      {%- endif -%}
+    update_password: "{{ item.update_password | default('on_create') }}"
+    system: "{{ item.system | default(false) }}"
+    remove: "{{ item.remove | default(false) }}"
+  become: true
+  loop: "{{ users }}"
+  when:
+    - users | length > 0
+    - item.name is defined
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Set authorized SSH keys for users
+  ansible.posix.authorized_key:
+    user: "{{ item.0.name }}"
+    key: "{{ item.1 }}"
+    state: present
+  become: true
+  loop: "{{ users_normalized | subelements('authorized_keys_resolved', skip_missing=True) }}"
+  when:
+    - users | length > 0
+    - item.0.name is defined
+    - (item.0.state | default(default_state)) == 'present'
+  loop_control:
+    label: "{{ item.0.name }} - key"
+
+
+- name: Display created users
+  ansible.builtin.debug:
+    msg: "User '{{ item.name }}' configured with group '{{ item.group | default(item.name) }}'"
+  loop: "{{ users }}"
+  when:
+    - users | length > 0
+    - item.name is defined
+    - item.state | default(default_state) == 'present'
+  loop_control:
+    label: "{{ item.name }}"

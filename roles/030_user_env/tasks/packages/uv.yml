@@ -1,0 +1,16 @@
+
+- name: Install uv
+  when: packages.uv is defined
+  block:
+  - name: Check if uv is already installed
+    ansible.builtin.command: uv --version
+    register: uv_check
+    ignore_errors: true
+
+  - name: Install uv using upstream installer
+    ansible.builtin.shell: |
+      curl -LsSf https://astral.sh/uv/install.sh | sh
+    args:
+      executable: /bin/bash
+    when: uv_check.rc != 0
+    become: true

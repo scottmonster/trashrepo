@@ -1,0 +1,12 @@
+---
+# Default values for runtimes role
+# Example structure expected in playbooks:
+# runtimes:
+#   python: true | '3.11'
+#   node: true | '16'
+#   go: true | '1.20'
+#   rust: true | '1.70.0'
+#   java: true | '11'
+#   bun: true | '0.5.0'
+
+# No defaults — leave runtimes undefined to skip installation

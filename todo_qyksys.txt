@@ -1,0 +1,5 @@
+005_access: remember and document how the password and default password work for the users role, setup root, we still need to harden sshd_config
+030_user_env: WARNING: you still need to add files for zsh config, refactor the user_env packages
+035_runtimes: Install Bun. If runtimes.bun is true, Install Bun. If runtimes.bun is true, install latest from https://bun.sh. If a version is provided, use bun's versioned installer., Install Rust toolchain. For specific versions use rustup (rustup toolchain install True)., install latest from https://bun.sh. If a version is provided, use bun's versioned installer.
+037_user_gui: fix signal starting and verification, flatpak: '/var/lib/flatpak/exports/share' and '/home/scott/.local/share/flatpak/exports/share' are not in the search path set by the XDG_DATA_DIRS environment variable, refactor guis, setup alternatives for bitwarden: manual integration | flatpak | .deb, so applications installed by Flatpak
+access: setup root, we still need to harden sshd_config

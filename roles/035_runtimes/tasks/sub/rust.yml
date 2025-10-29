@@ -1,0 +1,22 @@
+---
+# Install Rust runtime
+- name: runtimes | rust | skip when not requested
+  ansible.builtin.debug:
+    msg: 'runtimes.rust not defined, skipping rust tasks'
+  changed_when: false
+  failed_when: false
+  when: runtimes is not defined or runtimes.rust is not defined
+
+- name: runtimes | rust | install rustup (recommended)
+  ansible.builtin.package:
+    name: curl
+    state: present
+  become: true
+  when: runtimes is defined and runtimes.rust is defined
+  tags: runtimes,rust
+
+- name: runtimes | rust | TODO install rust toolchain via rustup
+  todo:
+    msg: "Install Rust toolchain. For specific versions use rustup (rustup toolchain install {{ runtimes.rust }})."
+  when: runtimes is defined and runtimes.rust is defined
+  tags: runtimes,rust

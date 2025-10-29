@@ -1,0 +1,3 @@
+PATH:/etc/profile.d/xdg_home.sh乁õ︵õ乁OWNER:root乁õ︵õ乁GROUP:root乁õ︵õ乁MODE:644乁õ︵õ乁
+PATH:/etc/profile.d乁õ︵õ乁OWNER:root乁õ︵õ乁GROUP:root乁õ︵õ乁MODE:755乁õ︵õ乁
+PATH:/etc乁õ︵õ乁OWNER:root乁õ︵õ乁GROUP:root乁õ︵õ乁MODE:755乁õ︵õ乁

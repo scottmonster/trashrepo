@@ -1,0 +1,9 @@
+---
+# Debian-specific overrides for runtimes role
+# e.g. map package names if necessary
+python_pkg: python3
+node_pkg: nodejs
+go_pkg: golang
+rust_pkg: rustc
+java_pkg: default-jdk
+bun_pkg: bun

@@ -1,0 +1,5 @@
+---
+# Default variables for firmware_upgrade role
+
+# Whether to automatically apply firmware updates
+auto_apply_firmware: true

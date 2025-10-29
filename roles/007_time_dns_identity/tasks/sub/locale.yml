@@ -1,0 +1,88 @@
+- name: Ensure locales package is installed (Debian/Ubuntu)
+  ansible.builtin.package:
+    name: locales
+    state: present
+  become: true
+  when: ansible_os_family == "Debian"
+  tags: [locale, system, setup]
+
+- name: Generate and set locale {{ locale }}
+  community.general.locale_gen:
+    name: "{{ locale }}"
+    state: present
+  become: true
+  when: ansible_os_family in ["Debian", "Archlinux"]
+  register: locale_generated
+  tags: [locale, system, setup]
+
+- name: Set {{ locale }} as default system locale
+  ansible.builtin.command: localectl set-locale LANG={{ locale }}
+  become: true
+  when:
+    - locale_generated.changed
+    - ansible_service_mgr == "systemd"
+  failed_when: false
+  tags: [locale, system, setup]
+
+- name: Set locale via /etc/locale.conf (systemd systems)
+  ansible.builtin.lineinfile:
+    path: /etc/locale.conf
+    regexp: '^LANG='
+    line: 'LANG={{ locale }}'
+    create: true
+    mode: '0644'
+  become: true
+  when: ansible_service_mgr == "systemd"
+  tags: [locale, system, setup]
+
+- name: Set locale via /etc/default/locale (Debian/Ubuntu)
+  ansible.builtin.lineinfile:
+    path: /etc/default/locale
+    regexp: '^LANG='
+    line: 'LANG={{ locale }}'
+    create: true
+    mode: '0644'
+  become: true
+  when: ansible_os_family == "Debian"
+  tags: [locale, system, setup]
+
+- name: Set additional locale environment variables
+  ansible.builtin.blockinfile:
+    path: /etc/environment
+    block: |
+      LANG={{ locale }}
+      LANGUAGE={{ language }}
+      LC_ALL={{ locale }}
+    marker: "# {mark} ANSIBLE MANAGED LOCALE SETTINGS"
+    create: true
+    mode: '0644'
+  become: true
+  tags: [locale, system, setup]
+
+- name: Verify current locale settings
+  ansible.builtin.command: localectl status
+  register: localectl_status
+  changed_when: false
+  failed_when: false
+  when: ansible_service_mgr == "systemd"
+
+- name: Display locale settings
+  ansible.builtin.debug:
+    var: localectl_status.stdout_lines
+  when:
+    - ansible_service_mgr == "systemd"
+    - localectl_status.stdout_lines is defined
+
+- name: Display current locale (fallback)
+  ansible.builtin.command: locale
+  register: locale_output
+  changed_when: false
+  failed_when: false
+  when: ansible_service_mgr != "systemd"
+
+- name: Show locale output
+  ansible.builtin.debug:
+    var: locale_output.stdout_lines
+  when:
+    - ansible_service_mgr != "systemd"
+    - locale_output.stdout_lines is defined

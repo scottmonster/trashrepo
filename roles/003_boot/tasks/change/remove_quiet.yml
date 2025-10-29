@@ -1,0 +1,112 @@
+---
+# Remove 'quiet' from boot parameters
+
+- name: Backup GRUB config (Debian, Ubuntu, Kali, Parrot, Arch, Manjaro, Fedora)
+  ansible.builtin.copy:
+    src: /etc/default/grub
+    dest: /etc/default/grub.bak
+    remote_src: true
+    mode: '0644'
+    force: false
+  when: >
+    ansible_os_family in ['Debian', 'Archlinux', 'RedHat'] and
+    ansible_distribution not in ['Pop!_OS']
+  tags: boot
+  become: true
+
+- name: Remove quiet from GRUB_CMDLINE_LINUX_DEFAULT
+  ansible.builtin.replace:
+    path: /etc/default/grub
+    regexp: '^(GRUB_CMDLINE_LINUX_DEFAULT=)"(.*)(\s+)?quiet(\s+)?(.*)"$'
+    replace: '\1"\2\5"'
+    backup: true
+  when: >
+    ansible_os_family in ['Debian', 'Archlinux', 'RedHat'] and
+    ansible_distribution not in ['Pop!_OS']
+  notify: Update GRUB config
+  tags: boot
+  become: true
+
+- name: Remove quiet from GRUB_CMDLINE_LINUX
+  ansible.builtin.replace:
+    path: /etc/default/grub
+    regexp: '^(GRUB_CMDLINE_LINUX=)"(.*)(\s+)?quiet(\s+)?(.*)"$'
+    replace: '\1"\2\5"'
+    backup: true
+  when: >
+    ansible_os_family in ['Debian', 'Archlinux', 'RedHat'] and
+    ansible_distribution not in ['Pop!_OS']
+  notify: Update GRUB config
+  tags: boot
+  become: true
+
+- name: Clean up extra spaces in GRUB_CMDLINE_LINUX_DEFAULT
+  ansible.builtin.replace:
+    path: /etc/default/grub
+    regexp: '^(GRUB_CMDLINE_LINUX_DEFAULT=)"(\s*)(.+?)(\s*)"$'
+    replace: '\1"\3"'
+    backup: true
+  when: >
+    ansible_os_family in ['Debian', 'Archlinux', 'RedHat'] and
+    ansible_distribution not in ['Pop!_OS']
+  notify: Update GRUB config
+  tags: boot
+  become: true
+
+- name: Clean up extra spaces in GRUB_CMDLINE_LINUX
+  ansible.builtin.replace:
+    path: /etc/default/grub
+    regexp: '^(GRUB_CMDLINE_LINUX=)"(\s*)(.+?)(\s*)"$'
+    replace: '\1"\3"'
+    backup: true
+  when: >
+    ansible_os_family in ['Debian', 'Archlinux', 'RedHat'] and
+    ansible_distribution not in ['Pop!_OS']
+  notify: Update GRUB config
+  tags: boot
+  become: true
+
+- name: Remove quiet using kernelstub (Pop!_OS)
+  ansible.builtin.command:
+    cmd: kernelstub --remove-options "quiet"
+  when: ansible_distribution == 'Pop!_OS'
+  register: kernelstub_quiet
+  changed_when: "'Updating' in kernelstub_quiet.stdout or 'Removed' in kernelstub_quiet.stdout"
+  failed_when: kernelstub_quiet.rc != 0 and 'not found' not in kernelstub_quiet.stderr
+  tags: boot
+  become: true
+
+- name: Check if cmdline.txt exists (Raspbian, DietPi)
+  ansible.builtin.stat:
+    path: /boot/cmdline.txt
+  register: cmdline_file
+  when: ansible_architecture in ['aarch64', 'armv7l']
+  tags: boot
+  become: true
+
+- name: Backup cmdline.txt (Raspbian, DietPi)
+  ansible.builtin.copy:
+    src: /boot/cmdline.txt
+    dest: /boot/cmdline.txt.bak
+    remote_src: true
+    mode: '0644'
+    force: false
+  when:
+    - ansible_architecture in ['aarch64', 'armv7l']
+    - cmdline_file.stat.exists is defined
+    - cmdline_file.stat.exists
+  tags: boot
+  become: true
+
+- name: Remove quiet from cmdline.txt (Raspbian, DietPi)
+  ansible.builtin.replace:
+    path: /boot/cmdline.txt
+    regexp: '\s+quiet\b'
+    replace: ''
+    backup: true
+  when:
+    - ansible_architecture in ['aarch64', 'armv7l']
+    - cmdline_file.stat.exists is defined
+    - cmdline_file.stat.exists
+  tags: boot
+  become: true

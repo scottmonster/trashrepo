@@ -1,0 +1,57 @@
+- name: Set timezone to {{ timezone }}
+  community.general.timezone:
+    name: "{{ timezone }}"
+  become: true
+  notify: restart systemd-timesyncd
+
+- name: Ensure time synchronization package is installed (systemd-timesyncd)
+  ansible.builtin.package:
+    name: systemd-timesyncd
+    state: present
+  become: true
+  when: ansible_service_mgr == "systemd"
+  ignore_errors: true
+
+- name: Enable and start systemd-timesyncd service
+  ansible.builtin.systemd:
+    name: systemd-timesyncd
+    enabled: true
+    state: started
+  become: true
+  when: ansible_service_mgr == "systemd"
+  ignore_errors: true
+
+- name: Install ntp as fallback (non-systemd systems)
+  ansible.builtin.package:
+    name: ntp
+    state: present
+  become: true
+  when: ansible_service_mgr != "systemd"
+  ignore_errors: true
+
+- name: Enable and start ntp service (non-systemd systems)
+  ansible.builtin.service:
+    name: ntp
+    enabled: true
+    state: started
+  become: true
+  when: ansible_service_mgr != "systemd"
+  ignore_errors: true
+
+- name: Verify time synchronization status
+  ansible.builtin.command: timedatectl status
+  register: timedatectl_status
+  changed_when: false
+  failed_when: false
+  when: ansible_service_mgr == "systemd"
+
+- name: Display time synchronization status
+  ansible.builtin.debug:
+    var: timedatectl_status.stdout_lines
+  when: 
+    - ansible_service_mgr == "systemd"
+    - timedatectl_status.stdout_lines is defined
+
+- name: Display current date and time
+  ansible.builtin.debug:
+    msg: "Current system time: {{ ansible_date_time.iso8601 }}"

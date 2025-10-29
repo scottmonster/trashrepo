@@ -1,0 +1,276 @@
+GOAL:
+1. The ability to define an operating environment in a layered fashion.
+2. The ability to define an os using shell/bash scripts... not yaml/yml
+3. The ability to run different or shared scripts for different OS.
+4. Idempotence - running multiple times produces the same result as running it once, ensuring the system reaches and maintains a consistent, desired state without unintended side effects.
+5. We want to be able to lean on ansibles reporting/scheduling
+  - this means we need to be able to define whens, changed when, and notify handlers
+    - do we really need handlers if our scripts are going to be self contained? ... maybe just for reboot?
+    - whens should be defined as shell commands
+    - because the scripts should output "making change: what the changes are" before making a change we can check for
+    - then we can do changed_when: script_result.stdout is regex('(?m)^making change:')
+    - failed when will be when script_result.rc != 0
+    - we can probably wire up something like "notify handler: handler name" to notify handler
+
+RULES:
+- Things that REQUIRE a reboot in order to continue should NOT be in a core layer. Meaning they can require a reboot to complete, but they can't require a reboot and then run more tasks. That should be done with ansible afterwards.
+- Before making ANY changes, installing, moving files, changing permissions, etc. the script should output "making change: what the changes are"
+- Each script should be self contained and should be able to run on its own
+
+
+... I am still undecided on whether or not to use ansible or just bash it up or... use python
+ANSIBLE:
+PROS:
+- scheduling - the actual running of tasks
+- reporting - tracking all of the failed not failed tasks is pretty sweet
+- vault 
+- handlers
+  - this doesn't matter a crazy amount because every script is supposed to be self contained... although we would be able to tie in reboots and notifications easier
+- sudo file
+
+... you know what, i've tried bashing it and I got lost in the sauce. I tried ansible and it wasn't what I wanted. I need to either find a tool that is better suited, or roll my own.
+
+TOOL REQS:
+- parse some sort of config that defines what scripts to run
+- vault the ability to encrypt, decrypt, etc. - vault key file
+- sudo file. i was really leaning on this with ansible
+- discovery and running of scripts
+- logging
+- handlers... im flexible on this but it'd be nice to have
+
+I was unsuccessful in finding a tool that met my requirements
+
+THOUGHTS:
+
+including a layer, means the layer will run
+
+the idea of layers of layers of layers
+so how should a layer be formatted and what should it contain?
+
+workstation
+  workstation.sh
+  boot
+    boot.sh <-- this just a layer of layers there is no deps
+    remove_quiet
+      remove_quiet.sh <-- this would be required to do everything for every version of os so we break it out into seperate scripts if needed
+      debian.sh
+      debian.13.sh
+      popos.sh
+      popos.24.sh
+
+    remove_splash
+      remove_splash.sh
+    change_timeout
+      change_timeout.sh
+  time
+    time.sh
+    locale
+      local.sh
+    time
+      time.sh
+  gui
+    gui.sh <-- this is just a layer of layers there is no deps
+    flatpak
+      flatpak.sh <-- this would be required to install deps for lower layers 
+      gearlever
+        gearlever.sh
+    appimage
+      appimage.sh
+      bitwarden
+        bitwarden.sh
+
+    apt
+
+... but we dont want to define a workstation like that.
+
+we would rather:
+workstation
+  - gearlever
+  - bitwarden
+
+we could have core layers
+
+core_layers <-- things that can run without deps
+  remove_quiet
+    - remove_quiet.sh
+  remove_splash
+    - remove_splash.sh
+  change_timeout
+    - change_timeout.sh
+  gearlever
+    - gearlever.sh
+    - debian.13.sh
+
+
+base_layers <-- things that require deps install deps and then run its core_layers
+  flatpak
+    flatpak.sh <-- this would be required to install deps for lower layers 
+    gearlever
+      gearlever.sh <-- if we tried just running this we would have to check for deps every time
+      blender.sh   <-- if we tried just running this we would have to check for deps every time
+  appimage
+    appimage.sh
+    bitwarden
+      bitwarden.sh
+
+workstation:
+  - gearlever <-- has deps
+  - bitwarden <-- has deps
+
+so a core layer would be defined hte layer that actually makes changes. It contains corename.os.version.sh and/or name.sh
+Idea i should be able to run a core at any point...
+  - this means that each core would have to check for and install deps
+  - and you know what... with our setup.sh requirements... that is okay
+so how do i avoid having an absurd amount of cores? we can still group things... for example:
+cores
+  cli
+    cli.os.version.sh <-- this would handle installing all of the cli stuff
+
+and then we can define layers from cores
+layers
+  boot.sh <-- would simply source the remove_splash.sh, remove_quiet.sh, and change_timeout.sh
+... actually no, that wouldn't work because then the logic for using corename.os.version.sh would have to be in boot.sh we should have that logic at the highest level
+
+boot=(
+  remove_splash
+  remove_quiet
+  change_timeout
+)
+
+and then in the server layer
+
+server=(
+  boot
+  time
+  dns
+  identity
+)
+
+server would then get all of boot, time, dns, and identity's cores ... 
+
+okay so we will call the things that make the changes seeds and we define layers as containing seeds or other layers
+
+
+seeds
+  remove_quiet
+  remove_splash
+  change_timeout
+  cli
+  gearlever
+  bitwarden
+  time
+  dns
+  identity
+  ssh
+
+layers
+  boot
+  access_control
+  time-dns-identity
+
+inside layers we do target_seeds+=(remove_quiet remove_splash change_timeout)
+  
+profiles can define layers and/or specific seeds
+
+profiles
+  server
+  workstation
+
+and then profiles is what actually becomes our "entry points"... without a profile we cannot do anything
+
+if we want to leave on ansible for scheduling and reporting ansible needs to be the one to run each script
+
+so we could do this in multiple steps run a stage_seeds script to discover and set the seeds to be run
+
+target_seeds=()
+for target in targets
+  if -d layers/target
+    source layers/target
+    continue
+  elif -d seeds/target 
+    if seeds/target/valid-candidate.sh
+      target_seeds+=(seeds/target/valid-candidate.sh)
+      continue
+  else
+    panic because we don't know what to do
+
+then profiles and layers could both
+targets+=(layers or seeds)
+
+we would then have to parse those back into ansible 
+
+... we could keep whens in the files them selves within the first 10ish lines behind a comment
+and then we could do:
+if "$when"; 
+  when: true
+else
+  when: false
+
+we could even build that out into yaml and possibly load it into ansible?
+
+MATCHING SEEDS:
+we will use
+ID
+ID_LIKE
+VERSION_ID
+
+and check the seed directory for matching globs
+
+the matching takes place in the valid_seed function
+the concept is essentially first found starting with the most specific, going to the least specific.
+
+we source /etc/os-release 
+
+we get the full and major version
+VERSION_FULL="${DEBIAN_VERSION_FULL:-$VERSION_ID}"
+VERSION_MAJOR="${VERSION_FULL%%.*}"
+
+we build an array of potential ids to match
+NOTE: we start with the actual ID and then add ID_LIKE. this results in always checking for ID first
+local V_IDS=($ID ${ID_LIKE:-})
+
+when then loop that and return the first matching of (relative to the seed dir):
+*$V_ID*$VERSION_FULL*
+*$VERSION_FULL"$V_ID*
+*$V_ID*$VERSION_MAJOR*
+*$VERSION_MAJOR*"$V_ID"*
+*$V_ID*
+
+for pop_os 240.04 the would equate to 
+local V_IDS=(pop ubuntu debian)
+
+*pop*24.04*
+*24.04*pop*
+*pop*24*
+*24*pop*
+*pop*
+
+*ubuntu*24.04*
+*24.04*ubuntu*
+*ubuntu*24*
+*24*ubuntu*
+*ubuntu*
+
+*debian*24.04*
+*24.04*debian*
+*debian*24*
+*24*debian*
+*debian*
+
+that means we can use the way we name our files to determine when which seed files should run
+
+
+WHEN:
+when should be:
+1. a shell command specified in the top 5 lines of a seed file like:
+# when: ! command -v get
+head -5 "$seed_match" | grep when:
+we then left trim and right trim any white space
+if that result is empty:
+2. we check inside the seed dir for a file named when.sh
+
+if either 1 or 2 is found we pass it to istrue to determine if that seed should be ran
+
+
+
+

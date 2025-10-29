@@ -1,0 +1,73 @@
+---
+
+openssh_package: openssh-server
+openssh_service: ssh
+
+
+
+users:
+  # Basic user with sudo access
+  - username: alice
+    comment: "Alice Smith - Developer"
+    groups:
+      - sudo
+    shell: /bin/bash
+  
+  # User with custom UID and multiple groups
+  - username: bob
+    comment: "Bob Johnson - System Admin"
+    uid: 1500
+    groups:
+      - sudo
+      - wheel
+      - docker
+    shell: /bin/zsh
+    authorized_keys: "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC... bob@workstation"
+  
+  # Service/system user
+  - username: webapp
+    comment: "Web Application User"
+    system: true
+    create_home: false
+    shell: /usr/sbin/nologin
+    group: www-data
+  
+  # User with custom home directory
+  - username: webmaster
+    comment: "Web Master"
+    home: /var/www
+    groups:
+      - www-data
+    shell: /bin/bash
+  
+  # Remove a user
+  - username: olduser
+    state: absent
+    remove: true  # Also remove home directory
+# https://docs.ansible.com/ansible/latest/collections/ansible/builtin/user_module.html
+  - username: none
+    state: present
+    comment: omit
+    uid: omit
+    group: username
+    groups: []
+    append: true
+    shell: omit
+    create_home: true
+    home: omit
+    update_password: 'on_create'
+    system: false
+    remove: false
+    default_password:
+    authorized_keys:
+    password:
+    default:
+      password: "default_password_hash"
+      ssh_key: |
+          this is the
+          private ssh key
+          it is multiple lines
+    debian13:
+      password: "debpass"
+
+

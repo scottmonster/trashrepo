@@ -1,0 +1,22 @@
+- name: ensure scott group
+  tags: groups,scott,users
+  group:
+    name: scott
+    state: present
+  become: true
+
+- name: ensure scott user
+  tags: scott,sudo,users
+  user:
+    name: scott
+    group: scott
+    groups:
+      - adm
+      - "{{ sudo_group }}"
+    state: present
+    comment: "Scott Monster Villarreal"
+    # password: "{{ (scott[ansible_hostname] | default({})).get('password', scott.default.password) }}"
+    # password: "{{ (scott[ansible_hostname] | default({})).get('password', scott.default.password) | password_hash('sha256') }}"
+    # update_password: on_create
+    shell: /bin/bash
+  become: true

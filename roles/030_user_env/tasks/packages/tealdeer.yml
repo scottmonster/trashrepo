@@ -1,0 +1,16 @@
+- name: Install tealdeer
+  when: packages.tealdeer is defined
+  block:
+  - name: Install tealdeer
+    ansible.builtin.package:
+      name: tealdeer
+      state: present
+    become: true
+    ignore_errors: true
+
+  - name: Update tealdeer cache
+    ansible.builtin.command: tldr --update
+    become: false
+    changed_when: false
+    ignore_errors: true
+

@@ -1,0 +1,168 @@
+
+- name: Check if Flatpak is installed
+  ansible.builtin.command: which flatpak
+  register: flatpak_check
+  changed_when: false
+  failed_when: false
+
+- name: Ensure Flatpak is installed
+  ansible.builtin.include_role:
+    name: flatpak
+  when: flatpak_check.rc != 0
+
+- name: Check if GearLever is already installed
+  ansible.builtin.shell: flatpak list --app | grep -i gearlever
+  register: gearlever_check
+  changed_when: false
+  failed_when: false
+
+- name: Install GearLever from Flathub
+  ansible.builtin.command: flatpak install flathub it.mijorus.gearlever -y --noninteractive
+  become: true
+  changed_when: true
+  when: gearlever_check.rc != 0
+
+- name: Check if GearLever wrapper exists
+  ansible.builtin.stat:
+    path: /usr/local/bin/gearlever
+  register: gearlever_wrapper
+
+- name: Create GearLever wrapper script
+  ansible.builtin.copy:
+    dest: /usr/local/bin/gearlever
+    mode: '0755'
+    content: |
+      #!/usr/bin/env bash
+      flatpak run it.mijorus.gearlever "$@"
+  become: true
+  when: not gearlever_wrapper.stat.exists
+
+- name: Check if AppImageLauncher is installed
+  ansible.builtin.command: which appimagelauncher
+  register: appimagelauncher_check
+  changed_when: false
+  failed_when: false
+
+- name: Install AppImageLauncher on Debian/Ubuntu
+  when:
+    - ansible_os_family == 'Debian'
+    - appimagelauncher_check.rc != 0
+  block:
+    - name: Install dependencies for AppImageLauncher
+      ansible.builtin.apt:
+        name:
+          - curl
+          - jq
+        state: present
+        update_cache: true
+      become: true
+
+    - name: Check if libfuse2 is needed (Debian 13+)
+      ansible.builtin.set_fact:
+        needs_libfuse2: "{{ ansible_distribution == 'Debian' and ansible_distribution_major_version | int >= 13 }}"
+
+    - name: Install libfuse2 for Debian 13+
+      ansible.builtin.apt:
+        name: libfuse2
+        state: present
+      become: true
+      when: needs_libfuse2
+
+    - name: Get system architecture
+      ansible.builtin.command: dpkg --print-architecture
+      register: system_arch
+      changed_when: false
+
+    - name: Get latest AppImageLauncher release
+      ansible.builtin.uri:
+        url: https://api.github.com/repos/TheAssassin/AppImageLauncher/releases/latest
+        return_content: true
+      register: appimagelauncher_release
+      changed_when: false
+
+    - name: Find AppImageLauncher .deb download URL
+      ansible.builtin.set_fact:
+        appimagelauncher_url: "{{ appimagelauncher_release.json.assets | selectattr('name', 'match', '.*' + system_arch.stdout + '.*\\.deb$') | map(attribute='browser_download_url') | first }}"
+
+    - name: Download AppImageLauncher .deb package
+      ansible.builtin.get_url:
+        url: "{{ appimagelauncher_url }}"
+        dest: /tmp/appimagelauncher.deb
+        mode: '0644'
+
+    - name: Install AppImageLauncher from .deb
+      ansible.builtin.apt:
+        deb: /tmp/appimagelauncher.deb
+        state: present
+      become: true
+
+    - name: Clean up AppImageLauncher .deb
+      ansible.builtin.file:
+        path: /tmp/appimagelauncher.deb
+        state: absent
+
+- name: Install AppImageLauncher on Fedora/RHEL
+  when:
+    - ansible_os_family == 'RedHat'
+    - appimagelauncher_check.rc != 0
+  block:
+    - name: Install dependencies for AppImageLauncher
+      ansible.builtin.dnf:
+        name:
+          - curl
+          - jq
+        state: present
+      become: true
+
+    - name: Get system architecture
+      ansible.builtin.command: uname -m
+      register: system_arch
+      changed_when: false
+
+    - name: Get latest AppImageLauncher release
+      ansible.builtin.uri:
+        url: https://api.github.com/repos/TheAssassin/AppImageLauncher/releases/latest
+        return_content: true
+      register: appimagelauncher_release
+      changed_when: false
+
+    - name: Find AppImageLauncher .rpm download URL
+      ansible.builtin.set_fact:
+        appimagelauncher_url: "{{ appimagelauncher_release.json.assets | selectattr('name', 'match', '.*' + system_arch.stdout + '.*\\.rpm$') | map(attribute='browser_download_url') | first }}"
+
+    - name: Download AppImageLauncher .rpm package
+      ansible.builtin.get_url:
+        url: "{{ appimagelauncher_url }}"
+        dest: /tmp/appimagelauncher.rpm
+        mode: '0644'
+
+    - name: Install AppImageLauncher from .rpm
+      ansible.builtin.dnf:
+        name: /tmp/appimagelauncher.rpm
+        state: present
+        disable_gpg_check: true
+      become: true
+
+    - name: Clean up AppImageLauncher .rpm
+      ansible.builtin.file:
+        path: /tmp/appimagelauncher.rpm
+        state: absent
+
+- name: Install AppImageLauncher on Arch
+  when:
+    - ansible_os_family == 'Archlinux'
+    - appimagelauncher_check.rc != 0
+  block:
+    - name: Install AppImageLauncher from AUR
+      ansible.builtin.command: yay -S --noconfirm appimagelauncher
+      become: false
+      changed_when: true
+
+- name: Display installation status
+  ansible.builtin.debug:
+    msg:
+      - "GearLever installed successfully with wrapper at /usr/local/bin/gearlever"
+      - "AppImageLauncher installed successfully"
+
+
+

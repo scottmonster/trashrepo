@@ -1,0 +1,49 @@
+// {{ ansible_managed }}
+// Automatic SECURITY UPDATES ONLY configuration for {{ ansible_distribution }}
+
+// Only install security updates automatically
+Unattended-Upgrade::Allowed-Origins {
+    "${distro_id}:${distro_codename}-security";
+    "${distro_id}ESMApps:${distro_codename}-apps-security";
+    "${distro_id}ESM:${distro_codename}-infra-security";
+};
+
+// List of packages to not update (blacklist)
+Unattended-Upgrade::Package-Blacklist {
+};
+
+// Automatically reboot *WITHOUT CONFIRMATION* if a restart is required
+// WARNING: Use with extreme caution on production systems
+Unattended-Upgrade::Automatic-Reboot "{{ auto_reboot | default('false') }}";
+
+// If automatic reboot is enabled and needed, reboot at this time
+Unattended-Upgrade::Automatic-Reboot-Time "{{ auto_reboot_time | default('03:00') }}";
+
+// Remove unused automatically installed kernel-related packages
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "{{ remove_unused_kernels | default('true') }}";
+
+// Remove unused dependencies after upgrade
+Unattended-Upgrade::Remove-Unused-Dependencies "{{ remove_unused_deps | default('true') }}";
+
+// Only download and install security updates
+Unattended-Upgrade::Origins-Pattern {
+    "origin=Debian,codename=${distro_codename},label=Debian-Security";
+    "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+    "origin=Ubuntu,archive=${distro_codename}-security,label=Ubuntu";
+};
+
+// Email configuration for security notifications
+Unattended-Upgrade::Mail "{{ security_update_email | default('') }}";
+Unattended-Upgrade::MailReport "{{ security_mail_report | default('on-change') }}";
+
+// Minimal output unless errors occur
+Unattended-Upgrade::Verbose "{{ security_update_verbose | default('false') }}";
+
+// Automatically reboot even if users are logged in (use with caution)
+Unattended-Upgrade::Automatic-Reboot-WithUsers "false";
+
+// Do not automatically upgrade these packages (example)
+// Unattended-Upgrade::Package-Blacklist {
+//     "vim";
+//     "libc6";
+// };

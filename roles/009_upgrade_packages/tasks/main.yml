@@ -1,0 +1,59 @@
+---
+# Update package cache and upgrade installed packages (not dist-upgrade)
+
+
+- name: Set apt policy
+  ansible.builtin.copy:
+    src: '{{ ansible_distribution }}.pref'
+    dest: /etc/apt/preferences.d/69-qyksys.pref
+    owner: root
+    group: root
+    mode: '0644'
+  become: true
+  when:
+    - ansible_pkg_mgr == 'apt'
+    - ansible_distribution is defined
+    # - lookup('fileglob', 'files/{{ ansible_distribution }}.pref') | length > 0
+    - lookup('fileglob', 'files/' ~ ansible_distribution ~ '.pref') | length > 0
+
+
+- name: Update apt cache and upgrade packages
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: 'yes'
+    autoclean: true
+    autoremove: true
+  register: apt_upgrade
+  changed_when: apt_upgrade.changed
+  become: true
+  when: ansible_pkg_mgr == 'apt'
+
+- name: Update dnf cache and upgrade packages
+  ansible.builtin.dnf:
+    name: '*'
+    state: latest
+    update_only: true
+    update_cache: true
+  register: dnf_upgrade
+  changed_when: dnf_upgrade.changed
+  become: true
+  when: ansible_pkg_mgr == 'dnf'
+
+- name: Update pacman cache and upgrade packages
+  community.general.pacman:
+    update_cache: true
+    upgrade: true
+  register: pacman_upgrade
+  changed_when: pacman_upgrade.changed
+  become: true
+  when: ansible_pkg_mgr == 'pacman'
+
+- name: Update apk cache and upgrade packages
+  community.general.apk:
+    update_cache: true
+    upgrade: true
+  register: apk_upgrade
+  changed_when: apk_upgrade.changed
+  become: true
+  when: ansible_pkg_mgr == 'apk'

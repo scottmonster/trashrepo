@@ -1,0 +1,8 @@
+
+- name: Install git
+  when: packages.git is defined
+  ansible.builtin.package:
+    name: git
+    state: present
+  become: true
+

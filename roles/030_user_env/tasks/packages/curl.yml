@@ -1,0 +1,7 @@
+- name: Install curl
+  when: packages.curl is defined
+
+  ansible.builtin.package:
+    name: curl
+    state: present
+  become: true

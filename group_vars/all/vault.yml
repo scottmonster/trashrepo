@@ -1,0 +1,12 @@
+---
+
+scott:
+  default:
+    password: "default_password"
+    ssh_key: |
+        this is the
+        private ssh key
+        it is multiple lines
+  debian13:
+    password: "debpass"
+

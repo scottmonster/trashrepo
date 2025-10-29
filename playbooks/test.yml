@@ -1,0 +1,33 @@
+- name: QYKSYS
+  hosts: localhost
+  connection: local
+  # vars:
+  #   user: scott
+  # environment:
+  #   PATH: "{{ ansible_env.PATH }}:/usr/local/sbin:/usr/sbin:/sbin"
+
+
+  pre_tasks:
+    # if not project_dir set set project_dir to {{ playbook_dir }} cd ..
+    # - name: Ensure project_dir is set to playbook parent if not provided
+    #   ansible.builtin.set_fact:
+    #     project_dir: "{{ playbook_dir | regex_replace('/[^/]+$','') }}"
+    #   when: project_dir is not defined
+
+    # - name: Ensure project_dir is set to playbook parent if not provided
+    #   ansible.builtin.set_fact:
+    #     project_dir: "{{ '/home/scott/share/qyksys/bin/hold/debian' | regex_replace('(?=/qyksys).*','/qyksys') }}"
+    #   when: project_dir is not defined
+
+
+  roles:
+    # - 003_boot
+    # - 005_access
+    # - 007_time_dns_identity
+    # - 009_upgrade_packages
+    # - 030_user_env
+    # - 035_runtimes
+    # - 037_user_gui
+    - test
+    # - 002_tmp_service
+

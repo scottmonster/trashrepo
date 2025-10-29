@@ -1,0 +1,16 @@
+
+
+target='bin .bin'
+
+cd(){
+  builtin cd "$@" 
+  if [ -d bin ]; then
+    export PATH="$PWD/.deb13/bin:$PATH"
+  fi
+}
+
+
+qyksysdir="$HOME/share/qyksys"
+if [ -d "$qyksysdir" ]; then
+  cd "$qyksysdir"
+fi

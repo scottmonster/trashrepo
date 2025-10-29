@@ -1,0 +1,47 @@
+- name: Install sd
+  when: packages.sd is defined
+  block:
+  - name: Check if sd is already installed
+    ansible.builtin.command: which sd
+    register: sd_check
+    failed_when: false
+    changed_when: false
+
+  - name: Install sd binary (apt)
+    when:
+      - ansible_pkg_mgr == 'apt'
+      - sd_check.rc != 0
+    block:
+      - name: Download sd binary
+        ansible.builtin.get_url:
+          url: "https://github.com/chmln/sd/releases/download/v1.0.0/sd-v1.0.0-x86_64-unknown-linux-musl.tar.gz"
+          dest: /tmp/sd.tar.gz
+          mode: '0644'
+
+      - name: Extract sd binary
+        ansible.builtin.unarchive:
+          src: /tmp/sd.tar.gz
+          dest: /usr/local/bin/
+          remote_src: true
+          extra_opts:
+            - --strip-components=1
+            - --wildcards
+            - '*/sd'
+          mode: '0755'
+        become: true
+
+      - name: Clean up sd tarball
+        ansible.builtin.file:
+          path: /tmp/sd.tar.gz
+          state: absent
+
+  - name: Install sd (non-apt systems)
+    ansible.builtin.package:
+      name: sd
+      state: present
+    become: true
+    when:
+      - ansible_pkg_mgr != 'apt'
+      - sd_check.rc != 0
+    ignore_errors: true
+

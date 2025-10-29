@@ -1,0 +1,46 @@
+---
+# Change boot timeout for various distributions and boot loaders
+
+- name: Change GRUB timeout (Debian, Ubuntu, Kali, Parrot, Arch, Manjaro, Fedora)
+  ansible.builtin.lineinfile:
+    path: /etc/default/grub
+    regexp: '^GRUB_TIMEOUT='
+    line: 'GRUB_TIMEOUT={{ grub_timeout }}'
+    backup: true
+    state: present
+  when: >
+    ansible_os_family in ['Debian', 'Archlinux', 'RedHat'] and
+    ansible_distribution not in ['Pop!_OS']
+  notify: Update GRUB config
+  tags: boot
+  become: true
+
+- name: Change bootctl timeout (Pop!_OS)
+  ansible.builtin.command:
+    cmd: bootctl set-timeout {{ grub_timeout }}
+  when: ansible_distribution == 'Pop!_OS'
+  changed_when: true
+  tags: boot
+  become: true
+
+- name: Check if Raspberry Pi cmdline.txt exists
+  ansible.builtin.stat:
+    path: /boot/cmdline.txt
+  register: cmdline_file
+  when: ansible_architecture in ['aarch64', 'armv7l']
+  tags: boot
+  become: true
+
+- name: Backup cmdline.txt (Raspbian, DietPi)
+  ansible.builtin.copy:
+    src: /boot/cmdline.txt
+    dest: /boot/cmdline.txt.bak
+    remote_src: true
+    mode: '0644'
+    force: false
+  when:
+    - ansible_architecture in ['aarch64', 'armv7l']
+    - cmdline_file.stat.exists is defined
+    - cmdline_file.stat.exists
+  tags: boot
+  become: true

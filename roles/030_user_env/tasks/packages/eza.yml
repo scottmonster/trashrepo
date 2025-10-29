@@ -1,0 +1,77 @@
+- name: Install eza
+  when: packages.eza is defined
+  block:
+  - name: Installing required packages for eza repository
+    ansible.builtin.package:
+      name:
+        - wget
+        - gpg
+      state: present
+    become: true
+    when: ansible_pkg_mgr == 'apt'
+
+  - name: Create keyrings directory
+    ansible.builtin.file:
+      path: /etc/apt/keyrings
+      state: directory
+      mode: '0755'
+    become: true
+    when: ansible_pkg_mgr == 'apt'
+
+  - name: Check if eza GPG key already exists
+    ansible.builtin.stat:
+      path: /etc/apt/keyrings/gierens.gpg
+    register: eza_key_exists
+    when: ansible_pkg_mgr == 'apt'
+
+  - name: Download eza GPG key
+    ansible.builtin.get_url:
+      url: https://raw.githubusercontent.com/eza-community/eza/main/deb.asc
+      dest: /tmp/eza-keyring.asc
+      mode: '0644'
+    when:
+      - ansible_pkg_mgr == 'apt'
+      - not eza_key_exists.stat.exists
+
+  - name: Convert and install eza GPG key
+    ansible.builtin.shell: |
+      cat /tmp/eza-keyring.asc | gpg --dearmor > /etc/apt/keyrings/gierens.gpg
+      chmod 644 /etc/apt/keyrings/gierens.gpg
+    become: true
+    when:
+      - ansible_pkg_mgr == 'apt'
+      - not eza_key_exists.stat.exists
+
+  - name: Remove temporary key file
+    ansible.builtin.file:
+      path: /tmp/eza-keyring.asc
+      state: absent
+    when:
+      - ansible_pkg_mgr == 'apt'
+      - not eza_key_exists.stat.exists
+
+  - name: Add eza repository
+    ansible.builtin.apt_repository:
+      repo: "deb [signed-by=/etc/apt/keyrings/gierens.gpg] http://deb.gierens.de stable main"
+      filename: gierens
+      state: present
+      update_cache: no
+    become: true
+    when: ansible_pkg_mgr == 'apt'
+
+  - name: Update apt cache after adding eza repository
+    ansible.builtin.apt:
+      update_cache: yes
+    become: true
+    when: ansible_pkg_mgr == 'apt'
+    register: apt_update
+    retries: 3
+    delay: 2
+    until: apt_update is succeeded
+
+  - name: Installing eza
+    ansible.builtin.package:
+      name: eza
+      state: present
+    become: true
+

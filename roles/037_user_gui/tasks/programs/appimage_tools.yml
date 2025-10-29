@@ -1,0 +1,23 @@
+
+- name: Ensure user Applications directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_env.HOME }}/Applications"
+    state: directory
+    owner: "{{ ansible_env.USER }}"
+    group: "{{ ansible_env.USER }}"
+    mode: '0755'
+  become: true
+
+- name: Ensure user applications desktop directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_env.HOME }}/.local/share/applications"
+    state: directory
+    owner: "{{ ansible_env.USER }}"
+    group: "{{ ansible_env.USER }}"
+    mode: '0755'
+  become: true
+
+- import_tasks: gearlever.yml
+- import_tasks: appimage_lancher.yml
+- import_tasks: libfuse2.yml
+

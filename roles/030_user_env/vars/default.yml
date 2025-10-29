@@ -1,0 +1,17 @@
+
+packages:
+  bat: bat 
+  btop: btop
+  curl: curl
+  delta: delta
+  eza: eza
+  fd: fd
+  fzf: fzf
+  htop: htop
+  jq: jq
+  ripgrep: ripgrep
+  sd: sd
+  tealdeer: tealdeer
+  tree: tree
+  yq: yq
+  zsh: zsh

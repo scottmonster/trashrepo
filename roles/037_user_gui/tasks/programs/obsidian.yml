@@ -1,0 +1,89 @@
+- name: Install obsidian
+  when: packages.obsidian is defined
+  block:
+  - name: Check if Obsidian is already installed
+    ansible.builtin.command: which obsidian
+    register: obsidian_check
+    changed_when: false
+    failed_when: false
+
+
+
+
+
+  - name: Get latest obsidian url
+    when:
+      - obsidian_check.rc != 0
+    block:
+      - name: Get latest Obsidian version info
+        ansible.builtin.uri:
+          url: https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest
+          return_content: true
+        register: obsidian_latest
+        changed_when: false
+
+      - name: Set Obsidian version
+        ansible.builtin.set_fact:
+          obsidian_version: "{{ obsidian_latest.json.tag_name | regex_replace('^v', '') }}"
+
+      - name: Create Applications directory
+        ansible.builtin.file:
+          path: "{{ ansible_env.HOME }}/Applications/obsidian"
+          state: directory
+          mode: '0755'
+
+      - name: Download Obsidian AppImage
+        ansible.builtin.set_fact:
+          obsidian_url: "https://github.com/obsidianmd/obsidian-releases/releases/download/v{{ obsidian_version }}/Obsidian-{{ obsidian_version }}.AppImage"
+
+  - name: Check for gearlever availability
+    is_command: 
+      name: gearlever
+    register: gearlever_result
+    changed_when: false
+
+  - name: Check for AppImageLauncher CLI
+    is_command: 
+      name: ail-cli
+    register: ail_cli
+    changed_when: false
+
+
+  - name: Integrate obsidian
+    block:
+    - name: Download Obsidian AppImage into user's Downloads
+      ansible.builtin.get_url:
+        url: "{{ obsidian_url }}"
+        dest: "{{ ansible_env.HOME }}/Downloads"
+        mode: '0755'
+      register: bw_dl
+      # become: true
+
+    - name: Integrate Obsidian with gearlever 
+      ansible.builtin.command: "{{ gearlever_result.path }} --integrate {{ bw_dl.dest }} -y"
+      when: gearlever_result.found
+
+    - name: Integrate AppImage with gearlever 
+      ansible.builtin.command: "{{ ail_cli.path }} integrate {{ bw_dl.dest }} -y"
+      when:
+        - ail_cli is defined
+        - ail_cli.found
+        - gearlever_result is not defined or not gearlever_result.found
+
+
+  - name: Install Obsidian on Arch
+    when:
+      - ansible_os_family == 'Archlinux'
+      - obsidian_check.rc != 0
+    block:
+      - name: Install Obsidian from AUR
+        ansible.builtin.command: yay -S --noconfirm obsidian
+        become: false
+        changed_when: true
+
+  - name: Display installation status
+    ansible.builtin.debug:
+      msg: "Obsidian has been installed successfully"
+    when: obsidian_check.rc != 0
+
+

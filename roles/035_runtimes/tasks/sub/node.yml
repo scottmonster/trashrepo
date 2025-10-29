@@ -1,0 +1,22 @@
+---
+# Install Node.js runtime
+- name: runtimes | node | skip when not requested
+  ansible.builtin.debug:
+    msg: 'runtimes.node not defined, skipping node tasks'
+  changed_when: false
+  failed_when: false
+  when: runtimes is not defined or runtimes.node is not defined
+
+- name: runtimes | node | install system nodejs (latest)
+  ansible.builtin.package:
+    name: '{{ "nodejs" }}'
+    state: present
+  become: true
+  when: runtimes is defined and runtimes.node is defined and (runtimes.node is sameas true)
+  tags: runtimes,node
+
+- name: runtimes | node | TODO install specific node version via nvm
+  todo:
+    msg: "Install Node {{ runtimes.node }}. Recommend using nvm for per-user installs (nvm install {{ runtimes.node }})."
+  when: runtimes is defined and runtimes.node is defined and not (runtimes.node is sameas true)
+  tags: runtimes,node

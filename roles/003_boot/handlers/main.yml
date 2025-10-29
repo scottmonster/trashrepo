@@ -1,0 +1,57 @@
+---
+# Handlers for boot role
+
+- name: Update GRUB config
+  ansible.builtin.command:
+    cmd: "{{ grub_update_command }}"
+  when: grub_update_command is defined
+  listen: Update GRUB config
+  tags: boot
+  become: true
+
+- name: Update GRUB config (Debian/Ubuntu)
+  ansible.builtin.command:
+    cmd: update-grub
+  when: ansible_os_family == 'Debian' and ansible_distribution != 'Pop!_OS'
+  listen: Update GRUB config
+  tags: boot
+  become: true
+
+- name: Update GRUB config (Arch/Manjaro)
+  ansible.builtin.command:
+    cmd: grub-mkconfig -o /boot/grub/grub.cfg
+  when: ansible_os_family == 'Archlinux'
+  listen: Update GRUB config
+  tags: boot
+  become: true
+
+- name: Check if EFI directory exists (Fedora)
+  ansible.builtin.stat:
+    path: /sys/firmware/efi
+  register: efi_dir
+  when: ansible_os_family == 'RedHat'
+  listen: Update GRUB config
+  tags: boot
+  become: true
+
+- name: Update GRUB config EFI (Fedora)
+  ansible.builtin.command:
+    cmd: grub2-mkconfig -o /boot/efi/EFI/fedora/grub.cfg
+  when:
+    - ansible_os_family == 'RedHat'
+    - efi_dir.stat.exists is defined
+    - efi_dir.stat.exists
+  listen: Update GRUB config
+  tags: boot
+  become: true
+
+- name: Update GRUB config BIOS (Fedora)
+  ansible.builtin.command:
+    cmd: grub2-mkconfig -o /boot/grub2/grub.cfg
+  when:
+    - ansible_os_family == 'RedHat'
+    - efi_dir.stat.exists is defined
+    - not efi_dir.stat.exists
+  listen: Update GRUB config
+  tags: boot
+  become: true

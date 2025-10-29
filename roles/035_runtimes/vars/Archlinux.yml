@@ -1,0 +1,8 @@
+---
+# Arch-specific overrides for runtimes role
+python_pkg: python
+node_pkg: nodejs
+go_pkg: go
+rust_pkg: rust
+java_pkg: jdk-openjdk
+bun_pkg: bun

@@ -1,0 +1,85 @@
+- name: Check if Flatpak is installed
+  ansible.builtin.command: which flatpak
+  register: flatpak_check
+  changed_when: false
+  failed_when: false
+
+- name: Ensure Flatpak is installed
+  include_tasks: flatpak.yml
+  when: flatpak_check.rc != 0
+
+- name: Check if GearLever is already installed
+  ansible.builtin.shell: flatpak list --app | grep -i gearlever
+  register: gearlever_check
+  changed_when: false
+  failed_when: false
+
+- name: Install GearLever from Flathub
+  ansible.builtin.command: flatpak install flathub it.mijorus.gearlever -y --noninteractive
+  # become: true
+  when: gearlever_check.rc != 0
+  changed_when: true
+
+- name: Check if GearLever wrapper exists
+  ansible.builtin.stat:
+    path: /usr/local/bin/gearlever
+  register: gearlever_wrapper
+
+- name: Create GearLever wrapper script
+  ansible.builtin.copy:
+    dest: /usr/local/bin/gearlever
+    mode: '0755'
+    content: |
+      #!/usr/bin/env bash
+      flatpak run it.mijorus.gearlever "$@"
+  become: true
+  when: not gearlever_wrapper.stat.exists
+
+
+# - name: Stat a remote path
+#   ansible.builtin.stat:
+#     path: /etc/ssh/sshd_config
+#   register: sshd_stat
+
+
+- name: Ensure user Applications directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_env.HOME }}/.var/app/it.mijorus.gearlever/config/glib-2.0/settings"
+    state: directory
+    owner: "{{ ansible_env.USER }}"
+    group: "{{ ansible_env.USER }}"
+    mode: 0700
+  become: true
+
+# copy src: keyfile to $HOME/.var/app/it.mijorus.gearlever/config/glib-2.0/settings/keyfile
+- name: setup gearlever config
+  ansible.builtin.template:
+    src: gearlever_keyfile.j2
+    dest: "{{ ansible_env.HOME }}/.var/app/it.mijorus.gearlever/config/glib-2.0/settings/keyfile"
+    owner: "{{ ansible_env.USER }}"
+    group: "{{ ansible_env.USER }}"
+    mode: 0600
+  become: true
+
+
+- name: Verify GearLever installation
+  ansible.builtin.shell: flatpak list --app | grep -i gearlever
+  register: gearlever_verify
+  changed_when: false
+  failed_when: false
+
+- name: Display GearLever installation status
+  ansible.builtin.debug:
+    msg: "GearLever installed successfully and wrapper created at /usr/local/bin/gearlever"
+  when: gearlever_verify.rc == 0
+
+  
+
+
+# $HOME/.var/app/it.mijorus.gearlever/config/glib-2.0/settings/keyfile
+# [it/mijorus/gearlever]
+# appimages-default-folder='/home/scott/Applications'
+# ~/AppImages or in ~/Applications
+# 600 perms
+
+# .var/app/it.mijorus.gearlever/config/glib-2.0/settings

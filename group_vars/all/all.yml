@@ -1,0 +1,64 @@
+---
+qyksys: {}
+
+
+users:
+  - name: scott
+    state: present
+    groups:
+      - sudo
+      - adm
+    authorized_keys: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAKBRqpMCDyoCJ/1HBpkOyZMVMQ9AUsdUxdnSIoNQyLQ dev@scottv.id"
+    
+    
+
+
+packages:
+
+  # CLI
+  bat: bat 
+  btop: btop
+  curl: curl
+  delta: delta
+  eza: eza
+  fd: fd
+  fzf: fzf
+  htop: htop
+  jq: jq
+  ripgrep: ripgrep
+  sd: sd
+  tealdeer: tealdeer
+  tree: tree
+  yq: yq
+  zsh: zsh
+
+
+  # GUIS
+  appimage_tools: true
+  # bitwarden: true
+  brave: true
+  flatpak: true
+  gearlever: true
+  # ghostty: true
+  obsidian: true
+  signal: true
+  vscode: true
+  vscodium: true
+
+runtimes:
+  python: true
+  node: true
+  go: true
+  rust: true
+  java: true
+  bun: true
+
+project_dir: "{{ playbook_dir | regex_replace('(?=/qyksys).*','/qyksys') }}"
+
+scripts_var:
+  - name: lvl2.sh
+    when: "{{ ansible_distribution == 'Pop!_OS' }}"
+  - name: lvl1.sh
+    when: "{{ ansible_distribution == 'Debian' }}"
+
+    # when: ansible_distribution == 'Debian'

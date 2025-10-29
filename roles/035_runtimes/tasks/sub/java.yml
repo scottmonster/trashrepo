@@ -1,0 +1,22 @@
+---
+# Install Java runtime
+- name: runtimes | java | skip when not requested
+  ansible.builtin.debug:
+    msg: 'runtimes.java not defined, skipping java tasks'
+  changed_when: false
+  failed_when: false
+  when: runtimes is not defined or runtimes.java is not defined
+
+- name: runtimes | java | install default-jdk (system package)
+  ansible.builtin.package:
+    name: '{{ "default-jdk" }}'
+    state: present
+  become: true
+  when: runtimes is defined and runtimes.java is defined and (runtimes.java is sameas true)
+  tags: runtimes,java
+
+- name: runtimes | java | TODO install specific Java version via SDKMAN or distro packages
+  todo:
+    msg: "Install Java {{ runtimes.java }}. Recommend SDKMAN or distro-specific packages (openjdk-<version>)."
+  when: runtimes is defined and runtimes.java is defined and not (runtimes.java is sameas true)
+  tags: runtimes,java

@@ -1,0 +1,17 @@
+- name: Install bat
+  when: packages.bat is defined
+  block:
+  - name: Install bat
+    ansible.builtin.package:
+      name: bat
+      state: present
+    become: true
+
+  - name: Create symlink for bat (apt systems)
+    ansible.builtin.file:
+      src: /usr/bin/batcat
+      dest: /usr/local/bin/bat
+      state: link
+    become: true
+    when: ansible_pkg_mgr == 'apt'
+    ignore_errors: true

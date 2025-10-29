@@ -1,0 +1,22 @@
+---
+# Install Go runtime
+- name: runtimes | go | skip when not requested
+  ansible.builtin.debug:
+    msg: 'runtimes.go not defined, skipping go tasks'
+  changed_when: false
+  failed_when: false
+  when: runtimes is not defined or runtimes.go is not defined
+
+- name: runtimes | go | install system golang package
+  ansible.builtin.package:
+    name: '{{ "golang" }}'
+    state: present
+  become: true
+  when: runtimes is defined and runtimes.go is defined and (runtimes.go is sameas true)
+  tags: runtimes,go
+
+- name: runtimes | go | TODO install specific Go version
+  todo:
+    msg: "Install Go {{ runtimes.go }}. Consider using the official tarball from golang.org/dl or use 'gimme'/'g' version managers."
+  when: runtimes is defined and runtimes.go is defined and not (runtimes.go is sameas true)
+  tags: runtimes,go

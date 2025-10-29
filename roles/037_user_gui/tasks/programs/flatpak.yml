@@ -1,0 +1,47 @@
+- name: Install Flatpak
+  ansible.builtin.package:
+    name: flatpak
+    state: present
+  become: true
+
+- name: Check if Flathub remote is already added
+  ansible.builtin.command: flatpak remote-list
+  register: flatpak_remotes
+  changed_when: false
+  failed_when: false
+
+- name: Add Flathub repository
+  ansible.builtin.command: flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+  become: true
+  when: "'flathub' not in flatpak_remotes.stdout"
+  changed_when: "'flathub' not in flatpak_remotes.stdout"
+
+
+- name: Verify Flatpak installation
+  ansible.builtin.command: flatpak --version
+  register: flatpak_version
+  changed_when: false
+
+- name: Flatpake todo
+  todo:
+    msg: "flatpak: '/var/lib/flatpak/exports/share' and '/home/scott/.local/share/flatpak/exports/share' are not in the search path set by the XDG_DATA_DIRS environment variable, so applications installed by Flatpak"
+
+    
+
+
+
+
+# - name: Display Flatpak version
+#   ansible.builtin.debug:
+#     msg: "Flatpak version: {{ flatpak_version.stdout }}"
+
+# - name: Display configured remotes
+#   ansible.builtin.command: flatpak remote-list
+#   register: flatpak_remotes_list
+#   changed_when: false
+
+# - name: Show Flatpak remotes
+#   ansible.builtin.debug:
+#     msg: "{{ flatpak_remotes_list.stdout_lines }}"
+
+

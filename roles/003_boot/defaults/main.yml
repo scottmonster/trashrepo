@@ -1,0 +1,4 @@
+---
+grub_timeout: 1
+remove_quiet: true
+remove_splash: true

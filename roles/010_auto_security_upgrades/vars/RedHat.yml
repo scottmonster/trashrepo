@@ -1,0 +1,6 @@
+---
+# OS-family specific variables for RedHat-based systems
+
+# Automatic update packages
+auto_update_packages:
+  - dnf-automatic

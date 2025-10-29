@@ -1,0 +1,23 @@
+- name: Load OS-specific vars if present
+  ansible.builtin.include_vars: "{{ item }}"
+  with_first_found:
+    - files:
+        - "vars/{{ ansible_distribution | replace(' ', '_') }}-{{ ansible_distribution_major_version }}.yml"
+        - "vars/{{ ansible_distribution | replace(' ', '_') }}.yml"
+        - "vars/{{ ansible_os_family }}.yml"
+      skip: true
+
+
+
+
+- import_tasks: change/change_timeout.yml
+  when: grub_timeout is defined and grub_timeout is number
+
+- import_tasks: change/remove_quiet.yml
+  when: remove_quiet is true
+
+- import_tasks: change/remove_splash.yml
+  when: remove_splash is true
+
+
+

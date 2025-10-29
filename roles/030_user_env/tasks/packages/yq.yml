@@ -1,0 +1,59 @@
+
+- name: Install yq
+  when: packages.yq is defined
+  block:
+  # - name: Install software-properties-common (for add-apt-repository on Ubuntu)
+  #   ansible.builtin.package:
+  #     name: software-properties-common
+  #     state: present
+  #   become: true
+  #   when: ansible_distribution == 'Ubuntu' or ansible_distribution == 'Pop!_OS'
+  #   ignore_errors: true
+
+  # - name: Add yq PPA repository (Ubuntu/Pop!_OS only)
+  #   ansible.builtin.apt_repository:
+  #     repo: ppa:rmescandon/yq
+  #     state: present
+  #   become: true
+  #   when: ansible_distribution == 'Ubuntu' or ansible_distribution == 'Pop!_OS'
+  #   ignore_errors: true
+
+  # - name: Update apt cache after adding yq repository
+  #   ansible.builtin.apt:
+  #     update_cache: yes
+  #   become: true
+  #   when: (ansible_distribution == 'Ubuntu' or ansible_distribution == 'Pop!_OS') and ansible_pkg_mgr == 'apt'
+  #   ignore_errors: true
+
+  # - name: Install yq via apt (Ubuntu/Pop!_OS with PPA)
+  #   ansible.builtin.package:
+  #     name: yq
+  #     state: present
+  #   become: true
+  #   when: ansible_distribution == 'Ubuntu' or ansible_distribution == 'Pop!_OS'
+  #   ignore_errors: true
+
+  # - name: Download yq binary for Debian-based systems (non-Ubuntu)
+  #   ansible.builtin.get_url:
+  #     url: "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64"
+  #     dest: /usr/local/bin/yq
+  #     mode: '0755'
+  #   become: true
+  #   when: ansible_pkg_mgr == 'apt' and ansible_distribution != 'Ubuntu' and ansible_distribution != 'Pop!_OS'
+
+  - name: Install yq (apt | pacman)
+    ansible.builtin.package:
+      name: yq
+      state: present
+    become: true
+    when: ansible_pkg_mgr in 'pacman apt'
+
+  - name: Download yq binary for other systems
+    ansible.builtin.get_url:
+      url: "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64"
+      dest: /usr/local/bin/yq
+      mode: '0755'
+    become: true
+    when: ansible_pkg_mgr not in 'pacman apt'
+
+

@@ -1,0 +1,39 @@
+[defaults]
+library = ./modules
+action_plugins = ./action_plugins
+localhost_warning = False
+inventory = ./hosts
+timeout = 1
+
+roles_path = ./roles:./playbooks/roles:~/.ansible/roles
+
+gathering = smart
+fact_caching = jsonfile
+fact_caching_connection = .ansible/fact_cache
+fact_caching_timeout = 86400
+
+# become_password_file=/tmp/bootstrap_pass
+become_password_file=/tmp/bootstrap/vault_pass
+vault_password_file=/tmp/bootstrap/vault_pass
+
+
+ansible_python_interpreter=auto_silent
+
+# Need clarity
+host_key_checking = False
+
+# this is now set in bootstrap.sh to .ansible/logs/xxx.log
+# log_path = .ansible/ansible.log
+
+
+
+# callbacks_enabled = profile_tasks,timer,community.general.json_log,community.general.log_plays
+# stdout_callback = yaml
+# stdout_callback = yaml
+# stderr_callback = yaml
+# bin_ansible_callbacks = True
+# result_format=yaml
+callback_format_pretty=true
+callback_result_format=json
+# result_format=yaml
+# result_format=json

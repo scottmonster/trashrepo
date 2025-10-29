@@ -1,0 +1,29 @@
+---
+# Default variables for auto_security_upgrades role
+
+# Automatic reboot after security updates (use with extreme caution)
+auto_reboot: false
+
+# Time to reboot if auto_reboot is enabled (24h format)
+auto_reboot_time: '03:00'
+
+# Email for security update notifications
+security_update_email: ''
+
+# Mail report frequency: always, only-on-error, on-change
+security_mail_report: 'on-change'
+
+# Verbose logging for security updates
+security_update_verbose: false
+
+# DNF email emitter: email, motd, stdio
+dnf_emit_via: 'motd'
+
+# DNF email from address
+dnf_email_from: 'root@localhost'
+
+# Remove unused dependencies after updates
+remove_unused_deps: true
+
+# Remove unused kernel packages
+remove_unused_kernels: true

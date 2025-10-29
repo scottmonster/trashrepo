@@ -1,0 +1,17 @@
+
+
+
+
+- name: Run aptpolicyd
+  include_role:
+    name: script
+  vars:
+    file: services/aptpolicyd/install.sh
+    creates: /etc/systemd/system/aptpolicyd.service
+
+# - name: Run slootd
+#   include_role:
+#     name: script
+#   vars:
+#     file: services/slootd/install
+#     creates: "{{ansible_env.HOME}}/.config/systemd/user/sloot.timer"

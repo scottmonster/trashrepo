@@ -1,0 +1,8 @@
+---
+# RedHat-specific overrides for runtimes role
+python_pkg: python3
+node_pkg: nodejs
+go_pkg: golang
+rust_pkg: rust
+java_pkg: java-11-openjdk-devel
+bun_pkg: bun

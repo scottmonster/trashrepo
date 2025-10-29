@@ -1,0 +1,400 @@
+#!/usr/bin/env bash
+
+# Purpose: Manage ansible-vault encrypted key-value pairs in group_vars/vault.yml
+# Usage: vault add|remove|change <key> <value>
+
+set -euo pipefail
+
+readonly VAULT_FILE="group_vars/vault.yml"
+readonly TEMP_DECRYPTED="/tmp/vault_decrypted_$$"
+readonly TEMP_UPDATED="/tmp/vault_updated_$$"
+
+usage(){
+  cat <<'EOF'
+Usage: vault <command> <key> [value]
+
+Commands:
+  add <key> <value>     Add or update a key-value pair in the vault
+                        If value is a file path, use the file contents
+  remove <key>          Remove a key from the vault
+  change <key> <value>  Change an existing key's value (alias for add)
+  show                  Decrypt and display vault contents
+  help                  Show this help message
+
+Key Formats:
+  Simple:     vault add mykey "value"
+  Nested:     vault add scott.default.password "hashed_pw"
+              vault add user.ssh.private_key ~/.ssh/id_rsa
+              vault change scott.existing.password "new_hashed_pw"
+
+Examples:
+  vault add database_password "my_secret_pass"
+  vault add scott.default.password "$(./bin/hash-password.sh mypass)"
+  vault add ssh_key ~/.ssh/id_rsa
+  vault remove old_secret
+  vault remove scott.default.password
+  vault change api_token "new_token_value"
+  vault show
+
+Notes:
+  - Vault password is configured in ansible.cfg
+  - If value is a valid file path, the file contents will be used
+  - Multi-line values will be formatted as YAML literal blocks
+  - Dot notation creates nested YAML structures automatically
+EOF
+}
+
+cleanup(){
+  rm -f "$TEMP_DECRYPTED" "$TEMP_UPDATED"
+}
+
+trap cleanup EXIT
+
+check_vault_file(){
+  if [ ! -f "$VAULT_FILE" ]; then
+    printf "Vault file does not exist. Creating new vault at %s\n" "$VAULT_FILE"
+    mkdir -p "$(dirname "$VAULT_FILE")"
+    echo "---" > "$VAULT_FILE"
+    ansible-vault encrypt "$VAULT_FILE"
+  fi
+}
+
+decrypt_vault(){
+  ansible-vault decrypt "$VAULT_FILE" --output="$TEMP_DECRYPTED" 2>/dev/null
+}
+
+encrypt_vault(){
+  ansible-vault encrypt "$1" --output="$VAULT_FILE" 2>/dev/null
+}
+
+is_file(){
+  local value="$1"
+  [ -f "$value" ] || [ -f "$HOME/$value" ]
+}
+
+get_file_contents(){
+  local file="$1"
+  if [ -f "$file" ]; then
+    cat "$file"
+  elif [ -f "$HOME/$file" ]; then
+    cat "$HOME/$file"
+  fi
+}
+
+format_yaml_value(){
+  local value="$1"
+  
+  # Check if value is a file
+  if is_file "$value"; then
+    printf "Reading contents from file: %s\n" "$value" >&2
+    if [ -f "$value" ]; then
+      value="$(cat "$value")"
+    else
+      value="$(cat "$HOME/$value")"
+    fi
+  fi
+  
+  # Check if value contains newlines (multi-line)
+  if printf "%s" "$value" | grep -q $'\n'; then
+    # Use literal block scalar for multi-line values
+    printf "|\n"
+    printf "%s" "$value" | sed 's/^/  /'
+  else
+    # Single line - use quoted string
+    printf '"%s"' "$value"
+  fi
+}
+
+parse_nested_key(){
+  local key="$1"
+  local value="$2"
+  local indent="$3"
+  
+  if [[ "$key" == *.* ]]; then
+    # Split on first dot
+    local first="${key%%.*}"
+    local rest="${key#*.}"
+    
+    # Output this level
+    printf "%s%s:\n" "$indent" "$first"
+    
+    # Recurse with increased indentation
+    parse_nested_key "$rest" "$value" "$indent  "
+  else
+    # Leaf node - output the value
+    local formatted_value
+    formatted_value="$(format_yaml_value "$value")"
+    
+    if [[ "$formatted_value" == "|"* ]]; then
+      # Multi-line value
+      printf "%s%s: %s\n" "$indent" "$key" "$formatted_value"
+    else
+      # Single line value
+      printf "%s%s: %s\n" "$indent" "$key" "$formatted_value"
+    fi
+  fi
+}
+
+update_nested_key(){
+  local key="$1"
+  local value="$2"
+  local input_file="$3"
+  local output_file="$4"
+  
+  # Use yq if available for proper YAML manipulation
+  if command -v yq &> /dev/null; then
+    # Convert dot notation to yq path
+    yq eval ".${key} = \"${value}\"" "$input_file" > "$output_file"
+  else
+    # Fallback: use Python with PyYAML
+    python3 <<EOF
+import yaml
+import sys
+
+key_parts = "${key}".split('.')
+value = """${value}"""
+
+# Read the YAML file
+with open("${input_file}", 'r') as f:
+    data = yaml.safe_load(f) or {}
+
+# Navigate to the nested location
+current = data
+for i, part in enumerate(key_parts[:-1]):
+    if part not in current:
+        current[part] = {}
+    elif not isinstance(current[part], dict):
+        print(f"ERROR: Cannot create nested key - '{part}' is not a dictionary", file=sys.stderr)
+        sys.exit(1)
+    current = current[part]
+
+# Set the value
+current[key_parts[-1]] = value
+
+# Write back
+with open("${output_file}", 'w') as f:
+    yaml.dump(data, f, default_flow_style=False, sort_keys=False)
+EOF
+  fi
+}
+
+add_key(){
+  local key="$1"
+  local value="$2"
+  
+  check_vault_file
+  
+  # Decrypt the vault
+  if ! decrypt_vault; then
+    printf "ERROR: Failed to decrypt vault\n" >&2
+    exit 1
+  fi
+  
+  # Check if this is a nested key (contains dots)
+  if [[ "$key" == *.* ]]; then
+    # Use Python/yq for proper nested YAML handling
+    if ! update_nested_key "$key" "$value" "$TEMP_DECRYPTED" "$TEMP_UPDATED"; then
+      printf "ERROR: Failed to update nested key\n" >&2
+      exit 1
+    fi
+  else
+    # Simple key - use original logic
+    # Check if key already exists
+    if grep -q "^${key}:" "$TEMP_DECRYPTED" 2>/dev/null; then
+      printf "Key '%s' already exists. Updating value...\n" "$key"
+      # Remove old key-value pair
+      grep -v "^${key}:" "$TEMP_DECRYPTED" > "$TEMP_UPDATED" || true
+      # Ensure it starts with ---
+      if ! grep -q "^---" "$TEMP_UPDATED"; then
+        echo "---" > "${TEMP_UPDATED}.tmp"
+        cat "$TEMP_UPDATED" >> "${TEMP_UPDATED}.tmp"
+        mv "${TEMP_UPDATED}.tmp" "$TEMP_UPDATED"
+      fi
+    else
+      cp "$TEMP_DECRYPTED" "$TEMP_UPDATED"
+    fi
+    
+    # Ensure file ends with newline
+    [ -s "$TEMP_UPDATED" ] && [ -z "$(tail -c 1 "$TEMP_UPDATED")" ] || echo "" >> "$TEMP_UPDATED"
+    
+    # Add the new key-value pair
+    printf "%s: %s\n" "$key" "$(format_yaml_value "$value")" >> "$TEMP_UPDATED"
+    
+    # Add trailing newline
+    echo "" >> "$TEMP_UPDATED"
+  fi
+  
+  # Encrypt the updated vault
+  if ! encrypt_vault "$TEMP_UPDATED"; then
+    printf "ERROR: Failed to encrypt vault\n" >&2
+    exit 1
+  fi
+  
+  printf "✓ Key '%s' added/updated successfully\n" "$key"
+}
+
+remove_nested_key(){
+  local key="$1"
+  local input_file="$2"
+  local output_file="$3"
+  
+  # Use Python with PyYAML for proper YAML manipulation
+  python3 <<EOF
+import yaml
+import sys
+
+key_parts = "${key}".split('.')
+
+# Read the YAML file
+with open("${input_file}", 'r') as f:
+    data = yaml.safe_load(f) or {}
+
+# Navigate to the nested location
+current = data
+parents = [data]
+for part in key_parts[:-1]:
+    if part not in current or not isinstance(current[part], dict):
+        print(f"ERROR: Key '${key}' not found in vault", file=sys.stderr)
+        sys.exit(1)
+    current = current[part]
+    parents.append(current)
+
+# Remove the key
+final_key = key_parts[-1]
+if final_key not in current:
+    print(f"ERROR: Key '${key}' not found in vault", file=sys.stderr)
+    sys.exit(1)
+
+del current[final_key]
+
+# Clean up empty parent dictionaries
+for i in range(len(key_parts) - 2, -1, -1):
+    if len(parents[i+1]) == 0:
+        del parents[i][key_parts[i]]
+    else:
+        break
+
+# Write back
+with open("${output_file}", 'w') as f:
+    yaml.dump(data, f, default_flow_style=False, sort_keys=False)
+EOF
+}
+
+remove_key(){
+  local key="$1"
+  
+  check_vault_file
+  
+  # Decrypt the vault
+  if ! decrypt_vault; then
+    printf "ERROR: Failed to decrypt vault\n" >&2
+    exit 1
+  fi
+  
+  # Check if this is a nested key (contains dots)
+  if [[ "$key" == *.* ]]; then
+    # Use Python for proper nested YAML handling
+    if ! remove_nested_key "$key" "$TEMP_DECRYPTED" "$TEMP_UPDATED"; then
+      exit 1
+    fi
+  else
+    # Simple key - use original logic
+    # Check if key exists
+    if ! grep -q "^${key}:" "$TEMP_DECRYPTED" 2>/dev/null; then
+      printf "ERROR: Key '%s' not found in vault\n" "$key" >&2
+      exit 1
+    fi
+    
+    # Remove the key-value pair (handle multi-line values)
+    awk -v key="$key" '
+      BEGIN { skip = 0 }
+      /^[a-zA-Z_][a-zA-Z0-9_]*:/ {
+        if ($0 ~ "^" key ":") {
+          skip = 1
+          next
+        } else {
+          skip = 0
+        }
+      }
+      skip == 0 { print }
+      skip == 1 && /^[a-zA-Z_][a-zA-Z0-9_]*:/ { skip = 0; print }
+    ' "$TEMP_DECRYPTED" > "$TEMP_UPDATED"
+    
+    # Ensure it starts with ---
+    if ! grep -q "^---" "$TEMP_UPDATED"; then
+      echo "---" > "${TEMP_UPDATED}.tmp"
+      cat "$TEMP_UPDATED" >> "${TEMP_UPDATED}.tmp"
+      mv "${TEMP_UPDATED}.tmp" "$TEMP_UPDATED"
+    fi
+  fi
+  
+  # Encrypt the updated vault
+  if ! encrypt_vault "$TEMP_UPDATED"; then
+    printf "ERROR: Failed to encrypt vault\n" >&2
+    exit 1
+  fi
+  
+  printf "✓ Key '%s' removed successfully\n" "$key"
+}
+
+show_vault(){
+  check_vault_file
+  
+  ansible-vault view "$VAULT_FILE"
+}
+
+main(){
+  if [ $# -eq 0 ]; then
+    usage
+    exit 1
+  fi
+  
+  local command="$1"
+  shift
+  
+  case "$command" in
+    add)
+      if [ $# -lt 2 ]; then
+        printf "ERROR: 'add' requires <key> and <value>\n" >&2
+        usage
+        exit 1
+      fi
+      add_key "$1" "$2"
+      ;;
+    remove)
+      if [ $# -lt 1 ]; then
+        printf "ERROR: 'remove' requires <key>\n" >&2
+        usage
+        exit 1
+      fi
+      remove_key "$1"
+      ;;
+    change)
+      if [ $# -lt 2 ]; then
+        printf "ERROR: 'change' requires <key> and <value>\n" >&2
+        usage
+        exit 1
+      fi
+      add_key "$1" "$2"
+      ;;
+    show)
+      show_vault
+      ;;
+    help|--help|-h)
+      usage
+      ;;
+    *)
+      printf "ERROR: Unknown command: %s\n" "$command" >&2
+      usage
+      exit 1
+      ;;
+  esac
+}
+
+main "$@"
+
+
+
+
+
+

@@ -1,0 +1,12 @@
+- name: QYKSYS
+  hosts: localhost
+  connection: local
+
+  vars:
+    ansible_python_interpreter: /home/scott/share/qyksys/.venv/bin/python3
+    project_dir: "{{ playbook_dir | dirname }}"
+
+  roles:
+    - qyksys
+
+

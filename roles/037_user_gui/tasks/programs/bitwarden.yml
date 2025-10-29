@@ -1,0 +1,79 @@
+
+# - name: Set target user
+#   ansible.builtin.set_fact:
+#     bitwarden_target_user: "{{ user }}"
+
+# - name: Set target home fact
+#   ansible.builtin.set_fact:
+#     bitwarden_target_home: "{{ home }}"
+
+- name: Set target home fact
+  ansible.builtin.set_fact:
+    bitwarden_url: "https://bitwarden.com/download/?app=desktop&platform=linux&variant=appimage"
+
+
+- name: Set target home fact
+  ansible.builtin.set_fact:
+    bitwardem_installation_dir: "{{ ansible_env.HOME }}/Applications"
+
+- name: Check for gearlever availability
+  is_command: 
+    name: gearlever
+  register: gearlever_result
+  changed_when: false
+
+- name: Check for AppImageLauncher CLI
+  is_command: 
+    name: ail-cli
+  register: ail_cli
+  changed_when: false
+
+
+- name: Integrate bitwarden
+  block:
+  - name: Download bitwarden AppImage into user's Downloads
+    ansible.builtin.get_url:
+      url: "{{ bitwarden_url }}"
+      dest: "{{ ansible_env.HOME }}/Downloads"
+      mode: '0755'
+    register: dl
+    # become: true
+
+  - name: Integrate bitwarden with gearlever 
+    ansible.builtin.command: "{{ gearlever_result.path }} --integrate {{ dl.dest }} -y"
+    when: gearlever_result.found
+
+  - name: Integrate AppImage with gearlever 
+    ansible.builtin.command: "{{ ail_cli.path }} integrate {{ dl.dest }} -y"
+    when:
+      - ail_cli.found
+      - gearlever_result is not defined or not gearlever_result.found
+
+
+
+
+
+# - name: Create desktop file for Bitwarden
+#   ansible.builtin.copy:
+#     dest: "{{ bitwarden_target_home }}/.local/share/applications/bitwarden.desktop"
+#     content: |
+#       [Desktop Entry]
+#       Name=Bitwarden
+#       Comment=Bitwarden Password Manager
+#       Exec={{ bw_dl.dest }} %U
+#       Terminal=false
+#       Type=Application
+#       Categories=Utility;Security;
+#       StartupNotify=false
+#     owner: "{{ bitwarden_target_user }}"
+#     group: "{{ bitwarden_target_user }}"
+#     mode: '0644'
+#   when: gearlever_check.rc != 0
+#   become: true
+
+- name: bitwarden todo
+  todo:
+    msg: 'setup alternatives for bitwarden: manual integration | flatpak | .deb'
+
+
+

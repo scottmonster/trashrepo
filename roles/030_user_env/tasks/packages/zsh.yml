@@ -1,0 +1,52 @@
+- name: Install zsh
+  when: packages.zsh is defined
+  block:
+  - name: Install zsh
+    ansible.builtin.package:
+      name: zsh
+      state: present
+    become: true
+
+  - name: Get zsh path
+    ansible.builtin.command: which zsh
+    register: zsh_path
+    changed_when: false
+    failed_when: false
+
+  - name: Get current shell for each user
+    ansible.builtin.shell: "getent passwd {{ item }} | cut -d: -f7"
+    loop: "{{ zsh_users }}"
+    register: user_current_shells
+    changed_when: false
+    failed_when: false
+    when:
+      - zsh_users is defined
+      - zsh_users | length > 0
+
+  - name: Set zsh as default shell for specified users
+    ansible.builtin.user:
+      name: "{{ item.item }}"
+      shell: "{{ zsh_path.stdout }}"
+    become: true
+    loop: "{{ user_current_shells.results }}"
+    when:
+      - zsh_users is defined
+      - zsh_users | length > 0
+      - zsh_path.rc == 0
+      - item.stdout is defined
+      - item.stdout != zsh_path.stdout
+    loop_control:
+      label: "{{ item.item }}"
+
+  - name: Display users with zsh as default shell
+    ansible.builtin.debug:
+      msg: "Set zsh as default shell for: {{ zsh_users | join(', ') }}"
+    when:
+      - zsh_users is defined
+      - zsh_users | length > 0
+
+  - name: WARNING - zsh configuration needed
+    todo:
+      msg: "WARNING: you still need to add files for zsh config"
+    tags: always
+

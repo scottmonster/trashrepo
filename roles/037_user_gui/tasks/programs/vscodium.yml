@@ -1,0 +1,116 @@
+- name: Install vscodium
+  when: packages.vscodium is defined
+  block:
+  - name: Check if VSCodium is already installed
+    ansible.builtin.command: which codium
+    register: vscodium_check
+    changed_when: false
+    failed_when: false
+
+  - name: Install VSCodium on Debian/Ubuntu
+    when:
+      - ansible_os_family == 'Debian'
+      - vscodium_check.rc != 0
+    block:
+      - name: Install dependencies
+        ansible.builtin.apt:
+          name:
+            - wget
+            - gpg
+            - apt-transport-https
+          state: present
+          update_cache: true
+        become: true
+
+      - name: Create keyrings directory
+        ansible.builtin.file:
+          path: /etc/apt/keyrings
+          state: directory
+          mode: '0755'
+        become: true
+
+      - name: Download VSCodium GPG key
+        ansible.builtin.shell: |
+          wget -qO - https://gitlab.com/paulcarroty/vscodium-deb-rpm-repo/raw/master/pub.gpg | gpg --dearmor > /etc/apt/keyrings/vscodium-archive-keyring.gpg
+        become: true
+        args:
+          creates: /etc/apt/keyrings/vscodium-archive-keyring.gpg
+
+      - name: Add VSCodium repository
+        ansible.builtin.apt_repository:
+          repo: "deb [signed-by=/etc/apt/keyrings/vscodium-archive-keyring.gpg] https://download.vscodium.com/debs vscodium main"
+          filename: vscodium
+          state: present
+        become: true
+
+      - name: Install VSCodium
+        ansible.builtin.apt:
+          name: codium
+          state: present
+          update_cache: true
+        become: true
+
+  - name: Install VSCodium on Fedora/RHEL
+    when:
+      - ansible_os_family == 'RedHat'
+      - vscodium_check.rc != 0
+    block:
+      - name: Import VSCodium GPG key
+        ansible.builtin.rpm_key:
+          key: https://gitlab.com/paulcarroty/vscodium-deb-rpm-repo/raw/master/pub.gpg
+          state: present
+        become: true
+
+      - name: Add VSCodium repository
+        ansible.builtin.yum_repository:
+          name: vscodium
+          description: VSCodium
+          baseurl: https://download.vscodium.com/rpms/
+          enabled: true
+          gpgcheck: true
+          gpgkey: https://gitlab.com/paulcarroty/vscodium-deb-rpm-repo/raw/master/pub.gpg
+          metadata_expire: 1h
+        become: true
+
+      - name: Install VSCodium
+        ansible.builtin.dnf:
+          name: codium
+          state: present
+        become: true
+
+  - name: Install VSCodium on Arch Linux
+    when:
+      - ansible_os_family == 'Archlinux'
+      - vscodium_check.rc != 0
+    block:
+      - name: Install VSCodium from AUR
+        ansible.builtin.command: yay -S --noconfirm vscodium-bin
+        become: false
+        changed_when: true
+
+  - name: Verify VSCodium installation
+    ansible.builtin.command: codium --version
+    register: vscodium_version
+    changed_when: false
+    failed_when: false
+
+  - name: Display VSCodium version
+    ansible.builtin.debug:
+      msg: "VSCodium installed: {{ vscodium_version.stdout_lines[0] }}"
+    when: vscodium_version.rc == 0
+
+  - name: Install VSCodium extensions
+    ansible.builtin.command: "codium --install-extension {{ item }}"
+    loop: "{{ vscodium_extensions }}"
+    become: false
+    when:
+      - vscodium_extensions is defined
+      - vscodium_extensions | length > 0
+      - vscodium_version.rc == 0
+    register: extension_install
+    changed_when: "'already installed' not in extension_install.stdout"
+    failed_when: false
+
+
+
+

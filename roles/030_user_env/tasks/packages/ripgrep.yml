@@ -1,0 +1,7 @@
+- name: Install ripgrep
+  when: packages.ripgrep is defined
+  ansible.builtin.package:
+    name: ripgrep
+    state: present
+  become: true
+

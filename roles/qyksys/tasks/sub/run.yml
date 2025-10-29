@@ -1,0 +1,19 @@
+
+
+- name: "Run {{ seed_name }}"
+  ansible.builtin.command: "{{ file }}"
+  environment: "{{ qyksys.env }}"
+  register: script_run
+  args:
+    chdir: '{{ chdir | default(role_path) }}'
+    creates: "{{ creates | default(omit) }}"
+    removes: "{{ removes | default(omit) }}"
+  changed_when: changed_when | default(script_run.rc != 0)
+  failed_when: script_run.rc != 0
+  ignore_errors: true
+
+
+- name: Parse script run
+  debug:
+    # var: script_run
+    msg: "{{ script_run.stdout_lines + script_run.stderr_lines }}"

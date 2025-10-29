@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+# dnf-automatic configuration for SECURITY UPDATES ONLY
+
+[commands]
+# Only install security updates automatically
+upgrade_type = security
+
+# Whether updates should be downloaded
+download_updates = yes
+
+# Whether updates should be applied automatically
+apply_updates = yes
+
+[emitters]
+# Name of the emitter to use for notifications
+emit_via = {{ dnf_emit_via | default('motd') }}
+
+[email]
+# Email address to send notifications to
+email_to = {{ security_update_email | default('root') }}
+email_from = {{ dnf_email_from | default('root@localhost') }}
+
+[base]
+# Override DNF configuration options
+debuglevel = 1

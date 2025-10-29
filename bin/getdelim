@@ -1,0 +1,207 @@
+#!/usr/bin/env bash
+
+
+
+
+# (✿◠‿◠)
+# '(•‿•)'
+# '(◔ʖ̯◔)'
+# '(⚆_⚆)'
+# '(◔ʖ̯◔)'
+# 'ノಠ_ಠノ'
+# 'ಠ_ಠノ'
+# '◔ʖ̯◔'
+# '•`_´•'
+# (º﹃º)
+# (＾◡＾)っ✂❤
+
+# (ㆆ_ㆆ)
+
+# 乁
+# ( ° ᴗ°)~ð (/❛❛\)
+
+# (°﹏°)
+
+# (⊙﹏⊙)
+
+# left_side=(,ノ
+
+# eyes=ಠ,◔,⚆,•
+
+# middle=‿,ʖ̯,_,﹏
+
+# right_side=),ノ
+# 	╰( ͡° ͜ʖ ͡° )つ──☆*:・ﾟ
+
+
+
+random_element() {
+  local -n arr=$1   # nameref to the array
+  local count=${#arr[@]}
+  (( count == 0 )) && return 1
+  local index=$(( RANDOM % count ))
+  printf '%s\n' "${arr[index]}"
+}
+
+enter_at_center() {
+  local string_to_split=${1:-ABCDEFG}
+  local what_to_insert=${2:-_}
+  local pos=$(( ${#string_to_split} / 2 ))
+  echo -n "${string_to_split:0:$pos}${what_to_insert}${string_to_split:$pos}"
+}
+
+alternate(){
+  local first="$1"
+  local second="$2"
+  local result=""
+  local len1=${#first}
+  local len2=${#second}
+  local max=$(( len1 > len2 ? len1 : len2 ))
+
+  for ((i=0; i<max; i++)); do
+    [[ $i -lt $len1 ]] && result+="${first:i:1}"
+    [[ $i -lt $len2 ]] && result+="${second:i:1}"
+  done
+
+  echo -n "$result"
+}
+
+zero_one(){
+  echo -n $(( RANDOM % 2 ))
+}
+
+
+heads=( '()' '[]' '{}' '||' "''" )
+
+# i couldn't find a good way to determine arm direction... it was easier just to make a set with and without heads
+inside_arms=( 
+  # with heads
+  'ノノ' '┘┘' '╯╯' '乁乁' '丿丿' '乀乀' '└└' '╰╰' 'ノ゙ノ゙' '⼃⼃' 
+  # without heads
+  '(ノ)ノ' '(┘)┘' '(╯)╯' '(丿)丿' '(ノ゙)ノ゙' '乀(乀)' '└(└)' '(⼃)⼃' '╰(╰)' '乁(乁)'
+  )
+
+in_left=( '乀乀' '└└' '╰╰' '乁乁' )
+in_right=( 'ノノ' '┘┘' '╯╯' '丿丿' 'ノ゙ノ゙' '⼃⼃' )
+out_arms=( '└┐' '┌┘' '╰╮' '╭╯' '┌┐' '└┘' '╭╮' '╰╯' )
+
+
+outside_arms=( 
+  # without heads
+  '└┐' '┌┘' '╰╮' '╭╯' '┌┐' '└┘' '╭╮' '╰╯' 
+  # with heads
+  '┌()┐' '└()┘' '╭()╮' '╰()╯' '└()┐' '┌()┘' '╰()╮' '╭()╯'
+  )
+
+eyes=( '••' '◔◔' '⚆⚆' 'ಠಠ' '⊙⊙' '°°' '◠◠' 'ºº' 'ôô' 'òó' 'ǒǒ' 'ŏŏ' 'õõ' 'ÒÓ' 'ǑǑ' 'ŎŎ' 'ÔÔ' "''" )
+middle=( '‿' 'ʖ̯' '_' '﹏' '︵' '◡' 'ᴗ' '◯' 'ʖ' 'ᴥ' 'ﻌ' '⩌' '︹' 'o' 'O' '0' )
+
+make_face(){
+
+  local face=""
+  local in_or_out=$(zero_one)
+  local if_head=$(zero_one)
+  local left_right arms head eye mid
+
+  if (($in_or_out)); then
+    # 1 = arms in
+    left_right=$(zero_one)
+
+    # echo "arms in"
+    if (($left_right)); then
+      arms="$(random_element in_left)"
+      if (($if_head)); then
+        head="$(random_element heads)"
+        # arm first then head
+        face="$(alternate "$arms" "$head")"
+      else
+        face="$arms"
+      fi
+      
+    else
+      arms="$(random_element in_right)"
+      if (($if_head)); then
+        head="$(random_element heads)"
+        # head first then arms
+        face="$(alternate "$head" "$arms" )"
+      else
+        face="$arms"
+      fi
+      
+    fi
+
+  else
+    # 0 = arms out
+    arms="$(random_element out_arms)"
+    if (($if_head)); then
+      head="$(random_element heads)"
+      # enter head into center of arms
+      face="$(enter_at_center "$arms" "$head")"
+    else
+      face="$arms"
+    fi
+    
+  fi
+
+  eye="$(random_element eyes)"
+  mid="$(random_element middle)"
+
+  face="$(enter_at_center "$face" "$eye")"
+  face="$(enter_at_center "$face" "$mid")"
+  echo -n "$face"
+}
+
+
+
+# for ((i = 0; i < 20; i++)); do
+#   if [[ zero_one == 0 ]];
+
+
+# done
+
+make_face_grid(){
+  col=${1:-10}
+  row=${2:-5}
+  col_width=${3:-10}
+
+  # coerce to integers (drop non-digits)
+  col="${col//[^0-9]/}"
+  row="${row//[^0-9]/}"
+  (( col <= 0 )) && col=5
+  (( row <= 0 )) && row=5
+
+  for ((r=0; r<row; r++)); do
+    for ((c=0; c<col; c++)); do
+      face="$(make_face)"
+      # truncate if longer than col_width
+      if (( ${#face} > col_width )); then
+        face="${face:0:col_width}"
+      fi
+      # pad to col_width (left-align)
+      printf '%s' "$face"
+      # calculate padding
+      pad=$(( col_width - ${#face} ))
+      if (( pad > 0 )); then
+        printf '%*s' "$pad" ''
+      fi
+      # separator between columns (2 spaces)
+      if (( c < col-1 )); then
+        printf '  '
+      fi
+    done
+    echo
+    # empty row between rows
+    echo
+  done
+}
+make_face_grid
+
+
+# for ((i = 0; i < 20; i++)); do
+#   make_face
+#   echo
+# done
+
+
+# make_face
+

@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# acl-diagnose-debug.sh — ACL capability test with clean results + debug to STDERR
+# Run: bash acl-diagnose-debug.sh 2>/tmp/acl-debug.log
+
+VERBOSE=1
+
+log()  { echo -e "$@" >&2; }
+vlog() { (( VERBOSE )) && echo -e "$@" >&2; }
+
+need_cmd() {
+  if ! command -v "$1" >/dev/null 2>&1; then
+    log "❌ Missing command: $1 (install the 'acl' package)"; exit 2
+  else
+    vlog "✅ Found: $1 -> $(command -v "$1")"
+  fi
+}
+
+vlog "Starting ACL diagnostic at $(date)"
+need_cmd getfacl; need_cmd setfacl
+need_cmd id; need_cmd awk; need_cmd grep; need_cmd mount; need_cmd mktemp; need_cmd getent
+
+CURRENT_USER="$(id -un)"
+CURRENT_GID="$(id -gn)"
+vlog "Current user: $CURRENT_USER (gid: $CURRENT_GID)"
+
+pick_acl_user() {
+  local candidates=("nobody" "daemon" "bin" "mail" "www-data" "sync" "lp" "postfix")
+  for u in "${candidates[@]}"; do
+    if getent passwd "$u" >/dev/null 2>&1 && [[ "$u" != "$CURRENT_USER" ]]; then
+      echo "$u"; return
+    fi
+  done
+  local any
+  any="$(getent passwd | awk -F: -v cu="$CURRENT_USER" '$1!=cu{print $1; exit}')" || true
+  [[ -n "$any" ]] && { echo "$any"; return; }
+  echo "root"
+}
+
+ACL_TEST_USER="$(pick_acl_user)"
+vlog "Testing with ACL target user: $ACL_TEST_USER"
+
+check_kernel_acls() {
+  local cfg="/boot/config-$(uname -r)"
+  vlog "Checking kernel ACL flags…"
+  if [[ -r "$cfg" ]]; then
+    grep -E 'POSIX_ACL|TMPFS_POSIX_ACL|_ACL=' "$cfg" >&2 || true
+  else
+    vlog "Kernel config not readable: $cfg"
+  fi
+}
+check_kernel_acls
+
+is_pseudo_fs() {
+  case "$1" in
+    proc|sysfs|devtmpfs|devpts|cgroup*|pstore|securityfs|debugfs|tracefs|overlay|squashfs|ramfs|autofs|fusectl|bpf|mqueue|hugetlbfs|configfs|binfmt_misc|efivarfs|fuse.gvfsd-fuse|fuse.portal)
+      return 0;;
+    *) return 1;;
+  esac
+}
+
+declare -a MOUNTS=()
+vlog "Reading /proc/mounts…"
+while read -r dev mp fstype opts _; do
+  vlog "Found mount: dev=$dev mp=$mp type=$fstype opts=$opts"
+  if is_pseudo_fs "$fstype"; then vlog "  Skipping pseudo/special FS: $fstype"; continue; fi
+  [[ -d "$mp" && -x "$mp" ]] || { vlog "  Not usable dir: $mp"; continue; }
+  [[ ",$opts," == *",ro,"* ]] && { vlog "  Skipping read-only: $mp"; continue; }
+  MOUNTS+=("$mp|$fstype|$opts|$dev")
+done < /proc/mounts
+
+if (( ${#MOUNTS[@]} == 0 )); then
+  log "⚠️ No writable non-pseudo mount points found."
+  exit 0
+fi
+
+test_mount_acl() {
+  local mp="$1" fstype="$2" opts="$3" dev="$4"
+  vlog "— Testing ACL on: $mp ($fstype $dev)"
+
+  local tmp tdir tfile rc msg
+  tmp="$(mktemp -d -p "$mp" .acltest-XXXXXX 2>/dev/null || true)"
+  if [[ -z "$tmp" ]]; then
+    echo "SKIP|$mp|$fstype|$dev|Cannot create test dir (no write permission)"
+    return
+  fi
+
+  tdir="$tmp/dir"; tfile="$tmp/file"
+  mkdir -p "$tdir"
+  echo "acl-test" > "$tfile"
+
+  # clear any residue (ignore errors)
+  setfacl -b "$tfile" >/dev/null 2>&1 || true
+  setfacl -b -d "$tdir" >/dev/null 2>&1 || true
+
+  # Extended ACL on file
+  msg="$(setfacl -m "u:${ACL_TEST_USER}:r--" "$tfile" 2>&1)"; rc=$?
+  vlog "  setfacl(file) rc=$rc msg=${msg:-<none>}"
+  if (( rc != 0 )); then
+    rm -rf "$tmp"
+    if grep -qi "not supported" <<<"$msg"; then
+      echo "NOACL|$mp|$fstype|$dev|Extended ACL: Operation not supported"
+    else
+      echo "ERROR|$mp|$fstype|$dev|setfacl(file) rc=$rc: $msg"
+    fi
+    return
+  fi
+
+  # Default ACL on directory
+  msg="$(setfacl -d -m "u:${ACL_TEST_USER}:rwX" "$tdir" 2>&1)"; rc=$?
+  vlog "  setfacl(-d dir) rc=$rc msg=${msg:-<none>}"
+  if (( rc != 0 )); then
+    rm -rf "$tmp"
+    if grep -qi "not supported" <<<"$msg"; then
+      echo "NOACL|$mp|$fstype|$dev|Default ACL: Operation not supported"
+    else
+      echo "ERROR|$mp|$fstype|$dev|setfacl(-d dir) rc=$rc: $msg"
+    fi
+    return
+  fi
+
+  # Verify: extended + default present
+  if ! getfacl -cp "$tfile" 2>/dev/null | grep -qE "^user:${ACL_TEST_USER}:"; then
+    rm -rf "$tmp"
+    echo "ERROR|$mp|$fstype|$dev|Missing extended ACL for user:${ACL_TEST_USER}"
+    return
+  fi
+  if ! getfacl -cpd "$tdir" 2>/dev/null | grep -qE "^default:user:${ACL_TEST_USER}:"; then
+    rm -rf "$tmp"
+    echo "ERROR|$mp|$fstype|$dev|Missing default ACL for user:${ACL_TEST_USER}"
+    return
+  fi
+
+  rm -rf "$tmp"
+  echo "OK|$mp|$fstype|$dev|Extended + Default ACLs functional"
+}
+
+# Emit normalized lines and then pretty print a summary
+results=()
+for entry in "${MOUNTS[@]}"; do
+  IFS='|' read -r mp fstype opts dev <<<"$entry"
+  line="$(test_mount_acl "$mp" "$fstype" "$opts" "$dev")"
+  [[ -n "${line:-}" ]] && { echo "$line"; results+=("$line"); }
+done
+
+echo ""
+echo "=== ACL Diagnostic Summary ==="
+printf "%-6s  %-30s  %-10s  %-22s  %s\n" "STATE" "MOUNTPOINT" "FSTYPE" "DEVICE" "DETAILS"
+for r in "${results[@]}"; do
+  IFS='|' read -r state mp fstype dev details <<<"$r"
+  printf "%-6s  %-30s  %-10s  %-22s  %s\n" "${state:-?}" "${mp:-?}" "${fstype:-?}" "${dev:-?}" "${details:-}"
+done

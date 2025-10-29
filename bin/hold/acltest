@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+
+
+TESTDIR=/home/scott/share
+USER2=scott   # or another local user
+
+# Create a test dir/file
+mkdir -p "$TESTDIR/.acltest"
+touch "$TESTDIR/.acltest/file"
+
+# Add an ACL granting rw to USER2
+sudo setfacl -m u:$USER2:rw "$TESTDIR/.acltest/file"
+
+# Read it back
+getfacl "$TESTDIR/.acltest/file"
+
+
+GROUP="scott"
+DIR="./tst"
+
+sudo chgrp -R "$GROUP" "$DIR"
+sudo chmod -R 2775 "$DIR"   # setgid bit ensures new dirs inherit group
+
+# Set default ACLs (inheritance) and existing ACLs
+sudo setfacl -R -m g:$GROUP:rwx "$DIR"
+sudo setfacl -R -d -m g:$GROUP:rwx "$DIR"
+
+If i do this and then root creates a ne file inside of $DIR will scott still be able to access it?

@@ -1,0 +1,9 @@
+
+
+
+- name: Install bash
+  when: packages.bash is defined
+  ansible.builtin.package:
+    name: bash
+    state: present
+  become: true

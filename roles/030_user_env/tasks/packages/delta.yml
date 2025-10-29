@@ -1,0 +1,21 @@
+
+- name: Install delta
+  when: packages.delta is defined
+  block:
+  - name: Installing git-delta via deb package (apt)
+    ansible.builtin.apt:
+      deb: "https://github.com/dandavison/delta/releases/download/0.17.0/git-delta_0.17.0_amd64.deb"
+      state: present
+    become: true
+    when: ansible_pkg_mgr == 'apt'
+    ignore_errors: true
+
+
+  - name: Installing git-delta (non-apt systems)
+    ansible.builtin.package:
+      name: git-delta
+      state: present
+    become: true
+    when: ansible_pkg_mgr != 'apt'
+    ignore_errors: true
+

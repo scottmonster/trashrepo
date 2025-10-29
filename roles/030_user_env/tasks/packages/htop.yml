@@ -1,0 +1,7 @@
+- name: Install htop
+  when: packages.htop is defined
+  ansible.builtin.package:
+    name: htop
+    state: present
+  become: true
+

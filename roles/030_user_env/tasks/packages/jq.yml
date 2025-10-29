@@ -1,0 +1,7 @@
+- name: Install jq
+  when: packages.jq is defined
+  ansible.builtin.package:
+    name: jq
+    state: present
+  become: true
+

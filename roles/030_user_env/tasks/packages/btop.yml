@@ -1,0 +1,8 @@
+- name: Install btop
+  when: packages.btop is defined
+  ansible.builtin.package:
+    name: btop
+    state: present
+  become: true
+  ignore_errors: true
+

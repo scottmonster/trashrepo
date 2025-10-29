@@ -1,0 +1,47 @@
+
+- include_vars: "{{ ansible_pkg_mgr }}.yml"
+  
+
+- name: Map packages to package_map equivalents
+  ansible.builtin.set_fact:
+    packages: "{{ packages | combine({ item.key: package_map[item.key] }) }}"
+  loop: "{{ packages | dict2items }}"
+  when:
+    - packages is defined
+    - package_map is defined
+    - item.key in package_map
+  loop_control:
+    label: "{{ item.key }}"
+
+
+
+- import_tasks: packages/bash.yml
+- import_tasks: packages/bat.yml
+- import_tasks: packages/btop.yml
+- import_tasks: packages/curl.yml
+- import_tasks: packages/delta.yml
+- import_tasks: packages/eza.yml
+- import_tasks: packages/fd.yml
+- import_tasks: packages/fzf.yml
+- import_tasks: packages/git.yml
+- import_tasks: packages/htop.yml
+- import_tasks: packages/jq.yml
+- import_tasks: packages/nala.yml
+- import_tasks: packages/ripgrep.yml
+- import_tasks: packages/sd.yml
+- import_tasks: packages/tealdeer.yml
+- import_tasks: packages/tree.yml
+- import_tasks: packages/uv.yml
+- import_tasks: packages/yq.yml
+- import_tasks: packages/zsh.yml
+
+
+
+
+
+
+- name: user_env todo
+  todo:
+    msg: refactor the user_env packages
+
+

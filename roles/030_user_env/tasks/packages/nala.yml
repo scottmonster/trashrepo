@@ -1,0 +1,26 @@
+- name: Install nala
+  when: packages.nala is defined
+  block:
+  - name: Check if nala is available in repositories (apt)
+    ansible.builtin.command: apt-cache search ^nala$
+    register: nala_available
+    changed_when: false
+    failed_when: false
+    when: ansible_pkg_mgr == 'apt'
+
+  - name: Install nala (apt)
+    ansible.builtin.apt:
+      name: nala
+      state: present
+      update_cache: true
+    become: true
+    when:
+      - ansible_pkg_mgr == 'apt'
+      - nala_available.stdout | length > 0
+    ignore_errors: true
+
+  - name: Display message if nala not available
+    ansible.builtin.debug:
+      msg: "Nala is only available for apt-based systems and may not be in all repositories"
+    when: ansible_pkg_mgr != 'apt' or (nala_available.stdout | default('') | length == 0)
+

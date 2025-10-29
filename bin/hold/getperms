@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+
+
+
+
+# parse_args(){
+
+
+# }
+
+
+
+can_access_kind() {
+  local p="$1"
+  [[ -z "$p" ]] && return 1
+  
+  if [[ -d "$p" ]]; then
+    # ls -1A -- is equivalent to testing for -r and -x
+    if ls -1A -- "$p" >/dev/null 2>&1; then
+      printf 'dir\n'
+      return 0
+    fi
+  elif [[ -e $p ]]; then
+    if head -c 0 -- "$p" >/dev/null 2>&1; then
+      printf 'file\n'
+      return 0
+    fi
+  fi
+  return 1
+}
+
+
+# parse_args
+
+
+
+get_perms(){
+  local path_label="PATH:"
+  local user_label="OWNER:"
+  local group_label="GROUP:"
+  local mode_label="MODE:"
+  local delimiter='乁õ︵õ乁'
+
+  local targets=("$@")
+  echo "${targets[@]}"
+
+  for target in "${targets[@]}"; do
+    # skip root to avoid infinite recursion
+    [[ "$target" == "/" ]] && continue
+
+    local kind
+    kind=$(can_access_kind "$target" 2>/dev/null || true)
+
+    if [[ -n "$kind" ]]; then
+      local owner group mode
+      owner=$(stat -c '%U' -- "$target" 2>/dev/null || echo "unknown")
+      group=$(stat -c '%G' -- "$target" 2>/dev/null || echo "unknown")
+      mode=$(stat -c '%a' -- "$target" 2>/dev/null || echo "000")
+      echo "${path_label}${target}${delimiter}${user_label}${owner}${delimiter}${group_label}${group}${delimiter}${mode_label}${mode}${delimiter}"
+
+      # if PATH flag was set by parse_args recurse to parent directory
+      if [[ "${GET_PATH:-}" == "true" ]]; then
+        get_perms "$(dirname "$target")"
+      fi
+
+      
+    else
+      echo "cannot access: $target"
+    fi
+
+  done
+
+
+
+}
+
+
+while [[ $# -gt 1 ]]; do
+  case "$1" in
+    -p|-path|--p|--path)
+      GET_PATH="true"
+      shift
+      ;;
+  esac
+done
+
+# if the rest of the args arent empty
+if [[ ! -z "$@" ]]; then
+  get_perms "$@"
+else
+  error no paths provided
+fi
+
+
+
+
+
+
